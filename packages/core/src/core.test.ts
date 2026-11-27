@@ -1,0 +1,123 @@
+import { describe, expect, it } from 'vitest';
+import {
+  acwr, e1rm, fmtDistance, fmtDuration, newRecords, parseDuration, parseNum, platesFor,
+  repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
+} from './index';
+
+describe('strength (ported from index.html)', () => {
+  it('uses Bromley up to 10 reps and Epley above', () => {
+    expect(repCoef(1)).toBe(1);
+    expect(repCoef(5)).toBe(1.18);
+    expect(repCoef(10)).toBeCloseTo(1.33);
+    expect(repCoef(12)).toBeCloseTo(1.4);
+  });
+  it('e1RM counts reps in reserve, and RPE when RIR is missing', () => {
+    expect(e1rm({ load: 100, reps: 3, rir: 2 })).toBeCloseTo(118);
+    expect(e1rm({ load: 100, reps: 3, rpe: 8 })).toBeCloseTo(118);
+    expect(e1rm({ load: 0, reps: 5 })).toBe(0);
+  });
+  it('suggests a load for a new target and keeps it within one step', () => {
+    expect(suggestLoad({ load: 100, reps: 5, rir: 1 }, 3, 1)).toBe(105); // e1RM 121 / coef(4) 1.15 = 105.2
+    expect(suggestLoad({ load: 100, reps: 5, rir: 1 }, 5, 1)).toBe(100);
+    expect(suggestLoad({ load: 100, reps: 5 }, 8, 0, 2.5, 100)).toBe(100);
+  });
+  it('builds the same warm-up ramp as before', () => {
+    expect(warmups(140)).toEqual([
+      { load: 20, reps: 8 }, { load: 55, reps: 5 }, { load: 85, reps: 3 }, { load: 105, reps: 2 }, { load: 120, reps: 1 },
+    ]);
+    expect(warmups(30)).toEqual([]);
+  });
+  it('loads plates per side and reports what is missing', () => {
+    expect(platesFor(142.5)).toEqual({ perSide: [25, 25, 10, 1.25], missing: 0 });
+    expect(platesFor(101, { bar: 20, plates: [20, 10, 5, 2.5], collarKg: 0 })).toEqual({ perSide: [20, 20], missing: 1 });
+    expect(platesFor(15)).toBeNull();
+  });
+  it('reads the upper end of a reps target', () => {
+    expect(targetReps('8-10')).toBe(10);
+    expect(targetReps(5)).toBe(5);
+    expect(targetReps('AMRAP')).toBe(0);
+  });
+});
+
+describe('metrics', () => {
+  it('parses decimal commas and durations', () => {
+    expect(parseNum('82,5')).toBe(82.5);
+    expect(parseNum('')).toBeNull();
+    expect(parseDuration('1:05')).toBe(65);
+    expect(parseDuration('1:02:10')).toBe(3730);
+    expect(parseDuration('a:10')).toBeNull();
+  });
+  it('formats in Spanish metric', () => {
+    expect(fmtDuration(45)).toBe('45 s');
+    expect(fmtDuration(245)).toBe('4:05');
+    expect(fmtDuration(3730)).toBe('1:02:10');
+    expect(fmtDistance(400)).toBe('400 m');
+    expect(fmtDistance(5200)).toBe('5,2 km');
+  });
+});
+
+describe('prescriptions', () => {
+  const tests: TestResult[] = [
+    { kind: '1rm', exercise_id: 'squat', value: 150, tested_on: '2026-10-01' },
+    { kind: '1rm', exercise_id: 'squat', value: 160, tested_on: '2026-11-01' },
+    { kind: '1rm', exercise_id: 'bench', value: 110, tested_on: '2026-11-01' },
+    { kind: '5k', exercise_id: null, value: 1200, tested_on: '2026-11-01' },   // 20:00 → 4:00 /km
+    { kind: 'mas', exercise_id: null, value: 4.5, tested_on: '2026-11-01' },
+  ];
+  it('resolves % of the latest 1RM of that exercise, rounded to 2,5 kg', () => {
+    expect(resolveTarget({ pct: 0.75, of: '1rm' }, { metric: 'load', exerciseId: 'squat', tests })).toBe(120);
+    expect(resolveTarget({ pct: 0.8, of: '1rm' }, { metric: 'load', exerciseId: 'bench', tests })).toBe(87.5);
+  });
+  it('returns null when the athlete has no test, so the UI can show the raw target', () => {
+    expect(resolveTarget({ pct: 0.75, of: '1rm' }, { metric: 'load', exerciseId: 'deadlift', tests })).toBeNull();
+  });
+  it('passes fixed values, ranges and text through, and applies deltas to last time', () => {
+    const ctx = { metric: 'reps' as const, exerciseId: 'x', tests };
+    expect(resolveTarget(5, ctx)).toBe(5);
+    expect(resolveTarget({ min: 8, max: 10 }, ctx)).toEqual({ min: 8, max: 10 });
+    expect(resolveTarget('AMRAP', ctx)).toBe('AMRAP');
+    expect(resolveTarget({ delta: 2.5, from: 'last' }, { ...ctx, metric: 'load', last: 100 })).toBe(102.5);
+  });
+  it('turns "400 m at 95 % of 5 km pace" into a split time', () => {
+    expect(resolveSet({ distance: 400, duration: { pct: 0.95, of: '5k' } }, 'run', tests))
+      .toEqual({ distance: 400, duration: 91.2 });
+  });
+  it('turns % MAS into a speed', () => {
+    expect(resolveSet({ duration: 15, speed: { pct: 1.1, of: 'mas' } }, 'mas1515', tests))
+      .toEqual({ duration: 15, speed: 4.95 });
+  });
+});
+
+describe('records', () => {
+  const set = (id: string, o: Partial<LoggedSet>): LoggedSet => ({ id, exercise_id: 'e', completed_at: '2026-11-01', ...o });
+  it('flags e1RM and load PRs, chaining within the session', () => {
+    const hist = [set('h1', { load_kg: 100, reps: 5 })];
+    const fresh = [set('a', { load_kg: 105, reps: 5 }), set('b', { load_kg: 107.5, reps: 5 }), set('c', { load_kg: 60, reps: 5, kind: 'warmup' })];
+    const r = newRecords(hist, fresh);
+    expect(r.get('a')).toEqual(['e1rm', 'max_load', 'max_volume']);
+    expect(r.get('b')).toEqual(['e1rm', 'max_load', 'max_volume']);
+    expect(r.has('c')).toBe(false);
+  });
+  it('a first-ever set is not a PR, and incomplete sets never count', () => {
+    expect(newRecords([], [set('a', { load_kg: 100, reps: 5 })]).size).toBe(0);
+    expect(newRecords([set('h', { load_kg: 50, reps: 5 })], [set('a', { load_kg: 100, reps: 5, completed_at: null })]).size).toBe(0);
+  });
+  it('fastest time is per distance, lower is better', () => {
+    const hist = [set('h1', { distance_m: 400, duration_s: 80 }), set('h2', { distance_m: 1000, duration_s: 230 })];
+    const r = newRecords(hist, [set('a', { distance_m: 400, duration_s: 78 }), set('b', { distance_m: 1000, duration_s: 240 })]);
+    expect(r.get('a')).toEqual(['fastest']);
+    expect(r.has('b')).toBe(false);
+  });
+});
+
+describe('training load', () => {
+  it('ACWR needs 28 days and compares the last week with the 4-week average', () => {
+    const days = Array.from({ length: 28 }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10);
+      return { day: d, rpe: 5, duration_s: i >= 21 ? 7200 : 3600 }; // last week doubled
+    });
+    // chronic = 21×300 + 7×600 = 10500 → 2625/week; acute = 4200 → 1.6
+    expect(acwr(days, '2026-11-28')).toBe(1.6);
+    expect(acwr(days.slice(20), '2026-11-28')).toBeNull();
+  });
+});
