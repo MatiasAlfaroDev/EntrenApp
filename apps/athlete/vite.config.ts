@@ -2,14 +2,16 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+// base './': served from a subpath on GitHub Pages (/EntrenApp/)
 export default defineConfig({
+  base: './',
   server: { port: 5173 },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Entreno', short_name: 'Entreno', lang: 'es', display: 'standalone',
+        name: 'Entreno', short_name: 'Entreno', lang: 'es', display: 'standalone', start_url: './', scope: './',
         background_color: '#0c0d0d', theme_color: '#0c0d0d',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

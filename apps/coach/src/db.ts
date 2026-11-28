@@ -3,8 +3,8 @@ import { makeClient } from '@entrenapp/core';
 
 export const db = makeClient(import.meta.env.DEV, 'entreno-coach');
 
-// ponytail: set the hosted athlete URL when the PWA is deployed; invite links point here
-export const ATHLETE_URL = import.meta.env.DEV ? 'http://localhost:5173' : 'https://matiasalfarodev.github.io/EntrenApp/app/';
+// Invite links point at the athlete app (GitHub Pages, see .github/workflows/pages.yml)
+export const ATHLETE_URL = import.meta.env.DEV ? 'http://localhost:5173' : 'https://matiasalfarodev.github.io/EntrenApp/';
 
 /** "#/atletas/abc" → ['atletas', 'abc'] */
 export function useRoute() {
