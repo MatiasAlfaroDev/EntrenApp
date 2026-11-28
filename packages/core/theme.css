@@ -77,6 +77,11 @@ button.item:active{background:var(--surface-2)}
 .auth form{width:100%;max-width:380px}
 .boot{min-height:100dvh;display:grid;place-items:center;color:var(--muted)}
 
+.hx{display:grid;gap:2px;font-size:14px;padding-top:8px;border-top:.5px solid var(--line)}
+.cm{font-size:14px;padding:8px 12px;border-radius:12px;background:var(--surface-2);justify-self:start;max-width:90%}
+.cm.me{justify-self:end;background:color-mix(in srgb,var(--accent) 22%,var(--surface))}
+.cm p{margin-top:2px}
+
 .empty{display:grid;justify-items:center;text-align:center;gap:4px;padding:56px 16px;color:var(--muted)}
 .empty i{font-size:40px;margin-bottom:8px}
 

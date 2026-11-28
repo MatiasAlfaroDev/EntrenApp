@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AuthScreen, Icon, useSession } from '@entrenapp/ui/kit';
 import { db, useRoute } from './db';
+import { AthletePage } from './AthletePage';
 import { Roster } from './Roster';
 
 export type Org = { id: string; name: string; role: string };
@@ -38,7 +39,7 @@ function Staff({ session }: { session: Session }) {
 }
 
 function Shell({ org, session }: { org: Org; session: Session }) {
-  const [section = 'atletas'] = useRoute();
+  const [section = 'atletas', id] = useRoute();
   return (
     <div className="shell">
       <nav className="side" aria-label="Secciones">
@@ -52,7 +53,8 @@ function Shell({ org, session }: { org: Org; session: Session }) {
         </div>
       </nav>
       <main className="content">
-        {section === 'atletas' ? <Roster org={org} uid={session.user.id} />
+        {section === 'atletas' && id ? <AthletePage athleteId={id} uid={session.user.id} />
+          : section === 'atletas' ? <Roster org={org} uid={session.user.id} />
           : <div className="empty"><Icon n="hammer" /><p>Próximamente</p></div>}
       </main>
     </div>

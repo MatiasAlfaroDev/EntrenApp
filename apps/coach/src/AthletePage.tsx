@@ -1,0 +1,50 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Icon } from '@entrenapp/ui/kit';
+import { SESSION_SELECT, SessionCard, type SessionData } from '@entrenapp/ui/session';
+import { db } from './db';
+
+export function AthletePage({ athleteId, uid }: { athleteId: string; uid: string }) {
+  const [name, setName] = useState('');
+  const [sessions, setSessions] = useState<SessionData[] | null>(null);
+  const [live, setLive] = useState(false);
+
+  const load = useCallback(() => {
+    db.from('sessions').select(SESSION_SELECT).eq('athlete_id', athleteId).in('status', ['done', 'in_progress'])
+      .order('started_at', { ascending: false }).limit(50)
+      .then(({ data }) => setSessions((data ?? []) as unknown as SessionData[]));
+  }, [athleteId]);
+
+  useEffect(() => {
+    db.from('profiles').select('full_name').eq('id', athleteId).maybeSingle().then(({ data }) => setName(data?.full_name ?? 'Atleta'));
+    load();
+    // Sets, sessions and comments of this athlete arrive live; RLS applies to change events too
+    const f = `athlete_id=eq.${athleteId}`;
+    const ch = db.channel('atleta-' + athleteId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'set_logs', filter: f }, load)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'sessions', filter: f }, load)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'comments', filter: f }, load)
+      .subscribe(st => setLive(st === 'SUBSCRIBED'));
+    return () => { db.removeChannel(ch); };
+  }, [athleteId, load]);
+
+  return (
+    <>
+      <div className="head">
+        <div className="stack" style={{ gap: 2 }}>
+          <a href="#/atletas" className="muted" style={{ textDecoration: 'none', fontSize: 14 }}><Icon n="caret-left" /> Atletas</a>
+          <h1>{name}</h1>
+        </div>
+        {live && <span className="chip on"><Icon n="broadcast" /> En vivo</span>}
+      </div>
+      {sessions && !sessions.length && <div className="empty card"><Icon n="barbell" /><p>Todavía no registró sesiones.</p></div>}
+      <div className="stack" style={{ maxWidth: 720 }}>
+        {sessions?.map(s => (
+          <SessionCard key={s.id} s={s} me={uid} onComment={async body => {
+            await db.from('comments').insert({ athlete_id: athleteId, session_id: s.id, body });
+            load();
+          }} />
+        ))}
+      </div>
+    </>
+  );
+}

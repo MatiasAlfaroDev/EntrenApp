@@ -4,8 +4,13 @@
 
 **Blocked by:** 03, 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Athlete page lists sessions with sets, newest first
-- [ ] Realtime: new set_logs appear live
-- [ ] Session comments both ways
+- [x] Athlete page lists sessions with sets, newest first
+- [x] Realtime: new set_logs appear live
+- [x] Session comments both ways
+
+## Comments
+
+- Verified in Chrome with both apps open: the athlete started a session and checked a set; it appeared on the coach page without a reload (Realtime, RLS-filtered). The coach comment showed up in the athlete history.
+- `SessionCard` + `SESSION_SELECT` in `packages/ui/session.tsx` are shared by athlete history and the coach athlete page.
