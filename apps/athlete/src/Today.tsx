@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { fmtDuration, fmtNum, fmtSet, METRIC_LABEL, type Metric, type SetValues } from '@entrenapp/core';
+import { fmtDuration, fmtNum, fmtSet, METRIC_LABEL, parseDuration, parseNum, platesFor, warmups, type Metric, type SetValues } from '@entrenapp/core';
 import { Icon, Sheet } from '@entrenapp/ui/kit';
 import { db } from './db';
 import { cachedPlan, loadToday, summary, type Planned } from './plan';
 import { exerciseById, hasValue, loadDraft, newSet, saveDraft, setColumns, type Draft, type DraftItem, type DraftSet } from './data';
 import { Picker } from './Picker';
+import { IntervalRunner, RestBar, type Rest } from './Timer';
 import { write } from './sync';
 
 const sessionRow = (uid: string, d: Draft, extra: Record<string, unknown> = {}) =>
@@ -15,7 +16,7 @@ export function Today({ uid, onDone }: { uid: string; onDone: () => void }) {
   const [draft, setDraftState] = useState<Draft | null>(() => loadDraft(uid));
   const setDraft = (d: Draft | null) => { setDraftState(d); saveDraft(uid, d); };
 
-  const plan = usePlan(uid);
+  const plan = usePlan(uid, !draft);
   const start = (d: Draft) => { setDraft(d); write('upsert', 'sessions', sessionRow(uid, d)); };
   const free = () => start({ id: crypto.randomUUID(), name: 'Entrenamiento libre', started_at: new Date().toISOString(), items: [] });
 
@@ -29,21 +30,22 @@ export function Today({ uid, onDone }: { uid: string; onDone: () => void }) {
           <article className="card stack">
             <div className="stack" style={{ gap: 2 }}>
               <span className="muted" style={{ fontSize: 13 }}>{plan.program.name}, semana {plan.week}, día {plan.day}</span>
-              <h2>{w.name}</h2>
+              <div className="spread"><h2>{w.name}</h2>{plan.done && <span className="chip on"><Icon n="check" />Hecho</span>}</div>
             </div>
             {w.blocks.map((b, i) => b.type === 'note'
               ? <p key={i} className="info">{b.notes}</p>
               : <div key={i} className="hx">
                   {b.items.map(it => <span key={it.block_item_id}><b>{it.name}</b> <span className="muted num">{summary(it)}</span></span>)}
                 </div>)}
-            <button className="btn pri" onClick={() => start({
+            <button onClick={() => start({
               id: crypto.randomUUID(), name: w.name, started_at: new Date().toISOString(),
               program_id: plan.program.id, workout_id: w.id,
               notes: w.blocks.filter(b => b.type === 'note' && b.notes).map(b => b.notes!),
               items: w.blocks.flatMap(b => b.items).map(it => ({
                 exercise_id: it.exercise_id, block_item_id: it.block_item_id, targets: it.targets, sets: it.targets.map(newSet),
+                rest_s: it.rest_s, interval: it.interval,
               })),
-            })}><Icon n="play" />Empezar</button>
+            })} className={plan.done ? 'btn outline' : 'btn pri'}><Icon n="play" />{plan.done ? 'Repetir' : 'Empezar'}</button>
           </article>
         )}
         {!plan && <div className="empty"><Icon n="barbell" /><p>Sin sesión en curso.</p></div>}
@@ -57,6 +59,7 @@ export function Today({ uid, onDone }: { uid: string; onDone: () => void }) {
 function Logger({ uid, draft, setDraft, onDone }: { uid: string; draft: Draft; setDraft: (d: Draft | null) => void; onDone: () => void }) {
   const [picking, setPicking] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [rest, setRest] = useState<Rest | null>(null);
   const now = useNow();
 
   const writeSet = (item: DraftItem, i: number, s: DraftSet) => {
@@ -70,8 +73,14 @@ function Logger({ uid, draft, setDraft, onDone }: { uid: string; draft: Draft; s
   };
   const update = (fn: (items: DraftItem[]) => DraftItem[]) => setDraft({ ...draft, items: fn(draft.items) });
   const patchSet = (xi: number, si: number, s: DraftSet) => {
+    const item = draft.items[xi]!, was = item.sets[si];
     update(items => items.map((it, j) => j !== xi ? it : { ...it, sets: it.sets.map((o, k) => k === si ? s : o) }));
-    if (s.at !== undefined) writeSet(draft.items[xi]!, si, s);
+    if (s.at !== undefined) writeSet(item, si, s);
+    // Checking a set starts the rest; interval items time themselves
+    if (s.done && !was?.done && !item.interval) {
+      const sec = item.rest_s ?? 90;
+      setRest({ end: Date.now() + sec * 1000, total: sec, label: exerciseById(item.exercise_id)?.name ?? '' });
+    }
   };
   const removeSets = (sets: DraftSet[]) => sets.filter(s => s.at !== undefined).forEach(s => write('delete', 'set_logs', { id: s.id }));
 
@@ -120,6 +129,7 @@ function Logger({ uid, draft, setDraft, onDone }: { uid: string; draft: Draft; s
             <button className="btn sm" onClick={() => setConfirmDiscard(false)}>Seguir</button></div>
         : <button className="btn ghost" onClick={() => setConfirmDiscard(true)}>Descartar sesión</button>}
 
+      {rest && <RestBar rest={rest} onChange={setRest} />}
       {picking && <Picker uid={uid} onClose={() => setPicking(false)} onPick={id => {
         update(items => [...items, { exercise_id: id, sets: [newSet(), newSet(), newSet()] }]);
         setPicking(false);
@@ -134,7 +144,7 @@ function ExerciseBlock({ item, sessionId, onSet, onAdd, onRemoveSet, onRemove }:
 }) {
   const ex = exerciseById(item.exercise_id);
   const prev = usePrevious(item.exercise_id, sessionId);
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState(false), [running, setRunning] = useState(false);
   if (!ex) return <p className="info">Ejercicio no disponible.</p>;
   const metrics = ex.metrics;
   const cols = `28px minmax(0,1.1fr) repeat(${metrics.length},minmax(0,1fr)) 44px`;
@@ -162,6 +172,10 @@ function ExerciseBlock({ item, sessionId, onSet, onAdd, onRemoveSet, onRemove }:
         <h3>{ex.name}</h3>
         <button className="btn sm ghost" aria-label={`Opciones de ${ex.name}`} onClick={() => setMenu(true)}><Icon n="dots-three" /></button>
       </header>
+      <LoadLine metrics={ex.metrics} barbell={!!ex.equipment?.includes('barra')} item={item} />
+      {item.interval && <button className="btn outline" onClick={() => setRunning(true)}><Icon n="timer" />Iniciar intervalos</button>}
+      {running && item.interval && <IntervalRunner name={ex.name} rounds={item.interval.rounds} rest={item.interval.rest_s}
+        work={parseDuration(item.targets?.[0]?.duration ?? '') ?? 60} onClose={() => setRunning(false)} />}
       <div className="sets" style={{ gridTemplateColumns: cols }}>
         <div className="sh"><span>Serie</span><span>Anterior</span>{metrics.map(m => <span key={m}>{METRIC_LABEL[m].label}</span>)}<span /></div>
         {item.sets.map((s, i) => (
@@ -187,6 +201,21 @@ function ExerciseBlock({ item, sessionId, onSet, onAdd, onRemoveSet, onRemove }:
         <button className="btn danger" onClick={() => { setMenu(false); onRemove(); }}><Icon n="trash" />Quitar de la sesión</button>
       </Sheet>}
     </section>
+  );
+}
+
+/** Plates per side and the warm-up ramp for the next working weight of a barbell lift */
+function LoadLine({ metrics, barbell, item }: { metrics: Metric[]; barbell: boolean; item: DraftItem }) {
+  if (!barbell || !metrics.includes('load')) return null;
+  const i = Math.max(0, item.sets.findIndex(s => !s.done));
+  const kg = parseNum(item.sets[i]?.v.load) ?? parseNum(item.targets?.[i]?.load) ?? parseNum(item.sets.filter(s => s.done).pop()?.v.load);
+  if (!kg) return null;
+  const p = platesFor(kg), ramp = item.sets.some(s => s.done) ? [] : warmups(kg);
+  return (
+    <p className="load">
+      {p && <span><b>{fmtNum(kg)} kg:</b> {p.perSide.length ? p.perSide.map(x => fmtNum(x)).join(' + ') + ' por lado' : 'barra sola'}{p.missing ? `, faltan ${fmtNum(p.missing)} kg` : ''}</span>}
+      {ramp.length > 0 && <span><b>Calentamiento:</b> {ramp.map(r => `${fmtNum(r.load)} × ${r.reps}`).join(', ')}</span>}
+    </p>
   );
 }
 
@@ -218,9 +247,10 @@ function usePrevious(exerciseId: string, sessionId: string) {
   return prev;
 }
 
-function usePlan(uid: string) {
+/** Reloads whenever no session is in progress, so a finished workout shows as done */
+function usePlan(uid: string, idle: boolean) {
   const [p, setP] = useState<Planned | null>(() => cachedPlan(uid));
-  useEffect(() => { loadToday(uid).then(x => setP(x ?? null), () => { /* offline: keep cache */ }); }, [uid]);
+  useEffect(() => { if (idle) loadToday(uid).then(x => setP(x ?? null), () => { /* offline: keep cache */ }); }, [uid, idle]);
   return p;
 }
 

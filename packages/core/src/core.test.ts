@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   acwr, e1rm, fmtDistance, fmtSet, fmtDuration, newRecords, parseDuration, parseNum, platesFor,
-  fmtTarget, parseTarget, programDay, repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
+  fmtTarget, intervalPhase, parseTarget, programDay, repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
 } from './index';
 
 describe('strength (ported from index.html)', () => {
@@ -142,6 +142,21 @@ describe('schedule', () => {
   });
   it('is not thrown off by a daylight saving change', () => {
     expect(programDay('2026-03-27', '2026-03-30')).toEqual({ week: 1, day: 4 });
+  });
+});
+
+describe('interval clock', () => {
+  // 3 rounds of 60 s work / 30 s rest; no rest after the last round
+  it('starts in round 1 of work', () => {
+    expect(intervalPhase(0, 60, 30, 3)).toEqual({ round: 1, phase: 'work', left: 60 });
+  });
+  it('switches to rest, then the next round', () => {
+    expect(intervalPhase(60, 60, 30, 3)).toEqual({ round: 1, phase: 'rest', left: 30 });
+    expect(intervalPhase(95, 60, 30, 3)).toEqual({ round: 2, phase: 'work', left: 55 });
+  });
+  it('ends after the last work period', () => {
+    expect(intervalPhase(239, 60, 30, 3)).toEqual({ round: 3, phase: 'work', left: 1 });
+    expect(intervalPhase(240, 60, 30, 3)).toEqual({ round: 3, phase: 'done', left: 0 });
   });
 });
 

@@ -11,3 +11,12 @@ export function programDay(startDate: string, today: string): { week: number; da
 /** Today's date in the device's own calendar, as YYYY-MM-DD */
 export const localISODate = (d = new Date()) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Where an interval block is after `elapsed` seconds: rounds of work then rest, no rest after the last */
+export function intervalPhase(elapsed: number, work: number, rest: number, rounds: number):
+  { round: number; phase: 'work' | 'rest' | 'done'; left: number } {
+  const cycle = work + rest, total = rounds * work + (rounds - 1) * rest;
+  if (elapsed >= total) return { round: rounds, phase: 'done', left: 0 };
+  const round = Math.floor(elapsed / cycle) + 1, t = elapsed % cycle;
+  return t < work ? { round, phase: 'work', left: work - t } : { round, phase: 'rest', left: cycle - t };
+}

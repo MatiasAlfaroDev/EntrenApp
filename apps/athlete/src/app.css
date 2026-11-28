@@ -32,3 +32,22 @@ nav.tabs button.on{color:var(--accent-ink)}
 .srow.ok .ck{background:var(--accent);border-color:transparent;color:var(--on-accent)}
 
 @media (prefers-reduced-transparency:reduce){.top,nav.tabs{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* Rest bar: inverts with the theme so it reads as an overlay in both */
+.rest{position:fixed;z-index:24;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:calc(var(--tabh) + 10px + env(safe-area-inset-bottom,0px));max-width:616px;margin:0 auto;background:var(--fg);color:var(--bg);border-radius:var(--r-xl);padding:8px 8px 8px 16px;display:flex;align-items:center;gap:6px;box-shadow:var(--shadow-lg);overflow:hidden}
+.rest .t{font-size:28px;font-weight:600;min-width:76px}
+.rest .lab{font-size:12px;opacity:.7;flex:1;min-width:0;line-height:1.3;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rest button{min-width:44px;height:44px;background:color-mix(in srgb,var(--bg) 14%,transparent);color:inherit;border:0;border-radius:var(--r-md);font:600 15px var(--num);display:grid;place-items:center}
+.rest .bar{position:absolute;left:0;bottom:0;height:3px;width:100%;background:var(--accent);transform-origin:left;pointer-events:none}
+.rest.end{background:var(--accent);color:var(--on-accent)}
+@media (prefers-reduced-motion:no-preference){.rest{animation:up .3s var(--ease)}}
+
+/* Interval runner: full screen, readable at arm's length */
+.runner{position:fixed;inset:0;z-index:55;background:var(--bg);display:grid;place-content:center;justify-items:center;gap:8px;text-align:center;padding:24px}
+.runner .ph{font-size:20px;font-weight:600}
+.runner .big{font-size:clamp(72px,24vw,160px);font-weight:650;line-height:1;letter-spacing:-.03em}
+.runner.work .big,.runner.work .ph{color:var(--accent-ink)}
+.runner .btn{margin-top:24px;min-width:180px}
+
+.load{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--muted)}
+.load b{color:var(--fg);font-weight:500}

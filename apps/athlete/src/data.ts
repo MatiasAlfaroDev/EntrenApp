@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { METRIC_COLUMN, parseDuration, parseNum, type Metric, type Tables } from '@entrenapp/core';
 import { db } from './db';
 
-export type Exercise = Pick<Tables<'exercises'>, 'id' | 'name' | 'category' | 'owner_id' | 'org_id' | 'video_url'> & { metrics: Metric[] };
+export type Exercise = Pick<Tables<'exercises'>, 'id' | 'name' | 'category' | 'owner_id' | 'org_id' | 'video_url'> & { metrics: Metric[]; equipment?: string[] };
 
 const load = <T,>(k: string, d: T): T => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const keep = (k: string, v: unknown) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch { /* private mode */ } };
@@ -18,7 +18,7 @@ function setExercises(list: Exercise[]) {
   exListeners.forEach(l => l(exCache));
 }
 export async function refreshExercises() {
-  const { data } = await db.from('exercises').select('id,name,category,metrics,owner_id,org_id,video_url').eq('archived', false);
+  const { data } = await db.from('exercises').select('id,name,category,metrics,owner_id,org_id,video_url,equipment').eq('archived', false);
   if (data) {
     // keep exercises created offline that the server doesn't have yet
     const ids = new Set(data.map(e => e.id));
@@ -38,7 +38,10 @@ export const exerciseById = (id: string) => exCache.find(e => e.id === id);
 /** `at` is when the set was completed; null once unchecked; absent if never saved */
 export type DraftSet = { id: string; v: Partial<Record<Metric, string>>; done: boolean; at?: string | null };
 /** Items from a coach's program carry the prescription they came from and its resolved targets */
-export type DraftItem = { exercise_id: string; sets: DraftSet[]; block_item_id?: string; targets?: Partial<Record<Metric, string>>[] };
+export type DraftItem = {
+  exercise_id: string; sets: DraftSet[]; block_item_id?: string; targets?: Partial<Record<Metric, string>>[];
+  rest_s?: number | null; interval?: { rounds: number; rest_s: number };
+};
 export type Draft = { id: string; name: string; started_at: string; items: DraftItem[]; program_id?: string; workout_id?: string; notes?: string[] };
 
 const draftKey = (uid: string) => `entreno:draft:${uid}`;

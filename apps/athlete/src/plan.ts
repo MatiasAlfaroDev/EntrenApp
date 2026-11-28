@@ -3,10 +3,13 @@
 import { fmtTarget, localISODate, programDay, resolveSet, type Metric, type SetPrescription, type Target, type TestResult } from '@entrenapp/core';
 import { db } from './db';
 
-export type PlannedItem = { block_item_id: string; exercise_id: string; name: string; rest_s: number | null; targets: Partial<Record<Metric, string>>[] };
+export type PlannedItem = {
+  block_item_id: string; exercise_id: string; name: string; rest_s: number | null; targets: Partial<Record<Metric, string>>[];
+  interval?: { rounds: number; rest_s: number };
+};
 export type PlannedBlock = { type: string; notes: string | null; rounds: number | null; items: PlannedItem[] };
 export type Planned = {
-  program: { id: string; name: string }; week: number; day: number;
+  program: { id: string; name: string }; week: number; day: number; done: boolean;
   workout: { id: string; name: string; blocks: PlannedBlock[] } | null;   // null: rest day
 };
 
@@ -37,16 +40,19 @@ export async function loadToday(uid: string): Promise<Planned | undefined> {
     db.from('athlete_tests').select('kind,exercise_id,value,tested_on').eq('athlete_id', uid),
   ]);
   const w = (ws?.[0] ?? null) as Raw | null;
+  const { count } = w ? await db.from('sessions').select('id', { count: 'exact', head: true })
+    .eq('athlete_id', uid).eq('workout_id', w.id).eq('status', 'done') : { count: 0 };
   const results = (tests ?? []) as TestResult[];
 
   const plan: Planned = {
-    program: { id: prog.id, name: prog.name }, ...at,
+    program: { id: prog.id, name: prog.name }, ...at, done: (count ?? 0) > 0,
     workout: w && {
       id: w.id, name: w.name,
       blocks: [...w.blocks].sort((a, b) => a.position - b.position).map(b => ({
         type: b.type, notes: b.notes, rounds: b.rounds,
         items: [...b.block_items].sort((a, c) => a.position - c.position).map(i => ({
           block_item_id: i.id, exercise_id: i.exercise_id, name: i.exercises?.name ?? 'Ejercicio', rest_s: i.rest_s ?? b.rest_s,
+          ...(b.type === 'interval' ? { interval: { rounds: b.rounds ?? 6, rest_s: b.rest_s ?? 60 } } : {}),
           targets: (i.sets.length ? i.sets : [{}]).map(p => {
             const r = resolveSet(p, i.exercise_id, results);
             // A target whose test is missing falls back to what the coach wrote ("75%")
