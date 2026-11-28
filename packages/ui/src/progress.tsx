@@ -2,7 +2,7 @@
 // passed the dataviz validator on both surfaces; crosshair + tooltip on hover; table view for
 // screen readers and anyone who prefers numbers.
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { fmtDuration, fmtNum, progressPoints, type DatedSet, type DB, type Progress } from '@entrenapp/core';
 import { Icon, Skeleton } from './kit';
 
@@ -19,21 +19,27 @@ const fmtDay = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('es',
 
 export function ProgressChart({ p }: { p: Progress }) {
   const box = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(600), [hover, setHover] = useState<number | null>(null);
-  useEffect(() => {
+  // Width comes from the container, never the other way round: a fixed starting width used to
+  // stretch the column on phones, and the observer then kept the stretched size.
+  const [w, setW] = useState(0), [hover, setHover] = useState<number | null>(null);
+  useLayoutEffect(() => {
     const el = box.current; if (!el) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.max(240, e!.contentRect.width)));
+    setW(el.clientWidth);
+    const ro = new ResizeObserver(([e]) => setW(e!.contentRect.width));
     ro.observe(el); return () => ro.disconnect();
   }, []);
 
   const H = 180, L = 52, R = 12, T = 12, B = 24;
   const pts = p.points, vals = pts.map(x => x.value);
-  const lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi - lo || hi * 0.1 || 1) * 0.15;
-  const y0 = lo - pad, y1 = hi + pad;
+  // Round axis values: a 1-2-2,5-5 step that splits the range into about three bands
+  const lo = Math.min(...vals), hi = Math.max(...vals), span = (hi - lo) || Math.max(hi * 0.1, 1);
+  const mag = 10 ** Math.floor(Math.log10(span / 3));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(x => span / x <= 3)!;
+  const y0 = Math.floor(lo / step) * step - (lo === hi ? step : 0), y1 = Math.ceil(hi / step) * step + (lo === hi ? step : 0);
   const t0 = Date.parse(pts[0]!.day), t1 = Date.parse(pts[pts.length - 1]!.day);
   const x = (d: string) => pts.length === 1 ? (L + w - R) / 2 : L + ((Date.parse(d) - t0) / (t1 - t0)) * (w - L - R);
   const y = (v: number) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
-  const ticks = [0, 0.5, 1].map(f => y0 + f * (y1 - y0));
+  const ticks = Array.from({ length: Math.round((y1 - y0) / step) + 1 }, (_, i) => y0 + i * step);
   const h = hover != null ? pts[hover] : null;
 
   return (
@@ -43,7 +49,7 @@ export function ProgressChart({ p }: { p: Progress }) {
         let best = 0; pts.forEach((q, i) => { if (Math.abs(x(q.day) - px) < Math.abs(x(pts[best]!.day) - px)) best = i; });
         setHover(best);
       }}>
-      <svg width={w} height={H} role="img" aria-label={`${TITLE[p.kind](p)}: ${pts.length} registros, último ${fmtV(p.kind, vals[vals.length - 1]!)}`}>
+      {w > 0 && <svg width={w} height={H} role="img" aria-label={`${TITLE[p.kind](p)}: ${pts.length} registros, último ${fmtV(p.kind, vals[vals.length - 1]!)}`}>
         {ticks.map((v, i) => <g key={i}>
           <line x1={L} x2={w - R} y1={y(v)} y2={y(v)} className="grid" />
           <text x={L - 8} y={y(v)} className="tick" textAnchor="end" dominantBaseline="middle">{fmtV(p.kind, v)}</text>
@@ -53,7 +59,7 @@ export function ProgressChart({ p }: { p: Progress }) {
         {h && <line x1={x(h.day)} x2={x(h.day)} y1={T} y2={H - B} className="cross" />}
         {pts.length > 1 && <path d={pts.map((q, i) => `${i ? 'L' : 'M'}${x(q.day)},${y(q.value)}`).join('')} className="line" />}
         {pts.map((q, i) => <circle key={q.set_id} cx={x(q.day)} cy={y(q.value)} r={i === hover ? 5 : 4} className="dot" />)}
-      </svg>
+      </svg>}
       {h && <div className="tip" style={{ left: Math.min(Math.max(x(h.day), 70), w - 70) }}>
         <b className="num">{fmtV(p.kind, h.value)}</b><span>{fmtDay(h.day)}</span>
       </div>}
@@ -96,10 +102,10 @@ export function ProgressView({ db, athleteId }: { db: DB; athleteId: string }) {
   return (
     <section className="card stack">
       <div className="row">
-        <select className="field" style={{ flex: '1 1 200px' }} value={sel} onChange={e => setEx(e.target.value)} aria-label="Ejercicio">
+        <select className="field" style={{ flex: '1 1 220px' }} value={sel} onChange={e => setEx(e.target.value)} aria-label="Ejercicio">
           {options.map(([id, o]) => <option key={id} value={id}>{o.name}</option>)}
         </select>
-        <div className="seg" style={{ flex: '0 1 260px' }} role="tablist" aria-label="Período">
+        <div className="seg" style={{ flex: '1 1 220px' }} role="tablist" aria-label="Período">
           {RANGES.map(([k, l]) => <button key={k} role="tab" aria-selected={range === k} className={range === k ? 'on' : ''} onClick={() => setRange(k)}>{l}</button>)}
         </div>
       </div>

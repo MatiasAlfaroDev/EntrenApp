@@ -4,6 +4,7 @@ html{padding-top:env(safe-area-inset-top,0px)}
 .wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));max-width:640px;margin:0 auto}
 main.page{padding:16px 0 calc(var(--tabh) + 104px + env(safe-area-inset-bottom,0px))}
 main.page>.wrap{display:grid;gap:20px}
+main.page>.wrap>*{min-width:0}
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-bottom:1px solid var(--line)}
 .top .wrap{min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%)}
@@ -51,3 +52,15 @@ nav.tabs button.on{color:var(--accent-ink)}
 
 .load{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:var(--muted)}
 .load b{color:var(--fg);font-weight:500}
+
+/* Week strip on Hoy */
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wd{display:grid;justify-items:center;gap:2px;padding:8px 0 6px;border:1px solid transparent;border-radius:var(--r-lg);background:none;color:var(--muted)}
+.wd .l{font-size:12px}
+.wd .n{font-size:16px;font-weight:600;color:var(--fg)}
+.wd .dot{width:6px;height:6px;border-radius:50%;background:transparent}
+.wd .dot.plan{background:var(--muted)}
+.wd .dot.done{background:var(--accent-ink)}
+.wd.today .n{color:var(--accent-ink)}
+.wd.on{background:var(--surface);border-color:var(--line)}
+.plan-it>span:last-child{white-space:nowrap;font-size:14px}

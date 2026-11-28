@@ -42,7 +42,7 @@ function Staff({ session }: { session: Session }) {
 }
 
 function Shell({ org, session }: { org: Org; session: Session }) {
-  const [section = 'atletas', id] = useRoute();
+  const [section = 'atletas', id, , sub] = useRoute();
   return (
     <div className="shell">
       <nav className="side" aria-label="Secciones">
@@ -56,7 +56,7 @@ function Shell({ org, session }: { org: Org; session: Session }) {
         </div>
       </nav>
       <main className="content">
-        {section === 'atletas' && id ? <AthletePage athleteId={id} uid={session.user.id} org={org} />
+        {section === 'atletas' && id ? <AthletePage key={id} athleteId={id} sessionId={sub ?? null} uid={session.user.id} org={org} />
           : section === 'atletas' ? <Roster org={org} uid={session.user.id} />
           : section === 'ejercicios' ? <Exercises org={org} />
           : section === 'programas' && id ? <ProgramEditor key={id} programId={id} org={org} />

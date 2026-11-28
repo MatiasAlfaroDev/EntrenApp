@@ -24,19 +24,19 @@ export function App() {
 }
 
 function Shell({ session }: { session: Session }) {
-  const [tab, setTab] = useState<Tab>('hoy');
+  const [tab, setTab] = useState<Tab>('hoy'), [histOpen, setHistOpen] = useState<string | null>(null);
   return (
     <>
       <main className="page"><div className="wrap">
         <JoinPrompt onJoined={() => setTab('ajustes')} />
-        {tab === 'hoy' ? <Today uid={session.user.id} onDone={() => setTab('hist')} />
-          : tab === 'hist' ? <History uid={session.user.id} />
+        {tab === 'hoy' ? <Today uid={session.user.id} onDone={() => setTab('hist')} onOpenSession={id => { setHistOpen(id); setTab('hist'); }} />
+          : tab === 'hist' ? <History key={histOpen ?? 'list'} uid={session.user.id} openId={histOpen} />
           : tab === 'ajustes' ? <Settings session={session} />
           : <><h1>Progreso</h1><ProgressView db={db} athleteId={session.user.id} /></>}
       </div></main>
       <nav className="tabs" aria-label="Secciones"><div className="in">
         {TABS.map(([k, label, icon]) => (
-          <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
+          <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => { setTab(k); setHistOpen(null); }}>
             <Icon n={icon} fill={tab === k} />{label}
           </button>
         ))}

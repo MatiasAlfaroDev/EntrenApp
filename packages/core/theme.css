@@ -154,14 +154,13 @@ button.item:hover{background:var(--surface-2)}
 .chart .tip{position:absolute;top:0;transform:translateX(-50%);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--shadow-sm);padding:4px 8px;font-size:12px;display:grid;pointer-events:none;white-space:nowrap}
 .chart .tip span{color:var(--muted)}
 
-/* Session card: summary row that opens to sets and comments */
-.card.sess{padding:0;display:grid}
-.sess-h{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;padding:14px 16px;border-radius:var(--r-xl);color:var(--fg)}
-.sess-h:hover{background:color-mix(in srgb,var(--surface-2) 50%,transparent)}
-.sess-h>.i{margin-left:auto;color:var(--muted);transition:transform .2s var(--ease)}
-.sess.open .sess-h>.i{transform:rotate(180deg)}
+/* Session list row (opens the session screen) and back link */
+.sess-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;color:var(--fg);cursor:pointer;font:inherit}
+.sess-row:hover{background:color-mix(in srgb,var(--surface-2) 50%,var(--surface))}
+.sess-row>.i{margin-left:auto;color:var(--muted);flex:0 0 auto}
 .sess-ex{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sess-body{padding:0 16px 16px}
+.back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0;color:var(--muted);font-size:14px;justify-self:start;min-height:32px}
+.back:hover{color:var(--fg)}
 
 /* ── Button system rules ──
    Disabled primary goes neutral (a faded lime reads as olive, not as "off").
@@ -182,3 +181,6 @@ button.item:hover{background:var(--surface-2)}
 .upper::placeholder{text-transform:none}
 .chip.dashed{border-style:dashed}
 .chip .i{font-size:14px}
+/* Grid and flex children may shrink below their content (long names, charts) instead of widening the page */
+.stack>*,.card,.chart{min-width:0}
+.chart{min-height:180px}

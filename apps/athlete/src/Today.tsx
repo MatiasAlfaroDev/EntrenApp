@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { fmtDuration, fmtNum, fmtSet, METRIC_LABEL, newRecords, parseDuration, parseNum, platesFor, warmups, type LoggedSet, type Metric, type SetValues } from '@entrenapp/core';
+import { fmtDuration, fmtNum, fmtSet, localISODate, METRIC_LABEL, newRecords, parseDuration, parseNum, platesFor, warmups, type LoggedSet, type Metric, type SetValues } from '@entrenapp/core';
 import { Icon, Sheet } from '@entrenapp/ui/kit';
 import { db } from './db';
-import { cachedPlan, loadToday, summary, type Planned } from './plan';
+import { cachedPlan, loadWeek, summary, type Planned } from './plan';
 import { exerciseById, hasValue, loadDraft, newSet, saveDraft, setColumns, type Draft, type DraftItem, type DraftSet } from './data';
 import { Picker } from './Picker';
 import { IntervalRunner, RestBar, type Rest } from './Timer';
@@ -12,48 +12,104 @@ const sessionRow = (uid: string, d: Draft, extra: Record<string, unknown> = {}) 
   ({ id: d.id, athlete_id: uid, name: d.name || 'Entrenamiento', started_at: d.started_at, status: 'in_progress',
      program_id: d.program_id ?? null, workout_id: d.workout_id ?? null, ...extra });
 
-export function Today({ uid, onDone }: { uid: string; onDone: () => void }) {
+const longDate = (iso: string) => {
+  const t = new Date(iso + 'T12:00:00').toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+const weekday = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('es', { weekday: 'long' });
+const LETTER = ['D', 'L', 'M', 'M', 'J', 'V', 'S'];
+
+export function Today({ uid, onDone, onOpenSession }: { uid: string; onDone: () => void; onOpenSession: (id: string) => void }) {
   const [draft, setDraftState] = useState<Draft | null>(() => loadDraft(uid));
   const setDraft = (d: Draft | null) => { setDraftState(d); saveDraft(uid, d); };
-
   const plan = usePlan(uid, !draft);
-  const start = (d: Draft) => { setDraft(d); write('upsert', 'sessions', sessionRow(uid, d)); };
-  const free = () => start({ id: crypto.randomUUID(), name: 'Entrenamiento libre', started_at: new Date().toISOString(), items: [] });
+  const [picked, setPicked] = useState<number | null>(null);
 
-  if (!draft) {
-    const w = plan?.workout;
-    return (
-      <>
-        <h1>Hoy</h1>
-        {plan && !w && <div className="card stack"><p className="muted">{plan.program.name}, semana {plan.week}</p><h3>Día de descanso</h3></div>}
-        {plan && w && (
-          <article className="card stack">
-            <div className="stack" style={{ gap: 2 }}>
-              <span className="muted" style={{ fontSize: 13 }}>{plan.program.name}, semana {plan.week}, día {plan.day}</span>
-              <div className="spread"><h2>{w.name}</h2>{plan.done && <span className="chip on"><Icon n="check" />Hecho</span>}</div>
+  const start = (d: Draft) => { setDraft(d); write('upsert', 'sessions', sessionRow(uid, d)); window.scrollTo(0, 0); };
+  const free = () => start({ id: crypto.randomUUID(), name: 'Entrenamiento libre', started_at: new Date().toISOString(), items: [] });
+  if (draft) return <Logger uid={uid} draft={draft} setDraft={setDraft} onDone={onDone} />;
+
+  const today = localISODate();
+  if (!plan) return (
+    <>
+      <h1>{longDate(today)}</h1>
+      <section className="card stack">
+        <h3>Sin programa asignado</h3>
+        <p className="muted" style={{ fontSize: 14 }}>Registrá lo que entrenes hoy. Si tenés entrenador, pedile un código y cargalo en Ajustes.</p>
+        <button className="btn pri" onClick={free}><Icon n="play" />Empezar entrenamiento libre</button>
+      </section>
+    </>
+  );
+
+  const sel = plan.days.find(d => d.day === (picked ?? plan.today))!;
+  const w = sel.workout, isToday = sel.day === plan.today;
+  const next = plan.days.find(d => d.day > sel.day && d.workout);
+  return (
+    <>
+      <div className="stack" style={{ gap: 2 }}>
+        <h1>{longDate(today)}</h1>
+        <p className="muted">{plan.program.name}, semana {plan.week} de {plan.program.weeks}</p>
+      </div>
+
+      <div className="week" role="tablist" aria-label="Días de la semana">
+        {plan.days.map(d => (
+          <button key={d.day} role="tab" aria-selected={d.day === sel.day} onClick={() => setPicked(d.day)}
+            className={'wd' + (d.day === sel.day ? ' on' : '') + (d.day === plan.today ? ' today' : '')}
+            aria-label={`${weekday(d.date)}${d.workout ? `, ${d.workout.name}` : ', descanso'}${d.doneSession ? ', hecho' : ''}`}>
+            <span className="l">{LETTER[new Date(d.date + 'T12:00:00').getDay()]}</span>
+            <span className="n num">{Number(d.date.slice(8))}</span>
+            <span className={'dot' + (d.doneSession ? ' done' : d.workout ? ' plan' : '')} />
+          </button>
+        ))}
+      </div>
+
+      {w ? (
+        <section className="card stack">
+          <div className="spread">
+            <div className="stack" style={{ gap: 0 }}>
+              <span className="muted" style={{ fontSize: 13 }}>{isToday ? 'Hoy' : weekday(sel.date).replace(/^./, c => c.toUpperCase())}</span>
+              <h2>{w.name}</h2>
             </div>
-            {w.blocks.map((b, i) => b.type === 'note'
-              ? <p key={i} className="info">{b.notes}</p>
-              : <div key={i} className="hx">
-                  {b.items.map(it => <span key={it.block_item_id}><b>{it.name}</b> <span className="muted num">{summary(it)}</span></span>)}
-                </div>)}
-            <button onClick={() => start({
-              id: crypto.randomUUID(), name: w.name, started_at: new Date().toISOString(),
-              program_id: plan.program.id, workout_id: w.id,
-              notes: w.blocks.filter(b => b.type === 'note' && b.notes).map(b => b.notes!),
-              items: w.blocks.flatMap(b => b.items).map(it => ({
-                exercise_id: it.exercise_id, block_item_id: it.block_item_id, targets: it.targets, sets: it.targets.map(newSet),
-                rest_s: it.rest_s, interval: it.interval,
-              })),
-            })} className={plan.done ? 'btn outline' : 'btn pri'}><Icon n="play" />{plan.done ? 'Repetir' : 'Empezar'}</button>
-          </article>
-        )}
-        {!plan && <div className="empty"><Icon n="barbell" /><p>Sin sesión en curso.</p></div>}
-        <button className={plan?.workout ? 'btn outline' : 'btn pri'} onClick={free}><Icon n="plus" />Entrenamiento libre</button>
-      </>
-    );
+            {sel.doneSession && <span className="chip on"><Icon n="check" />Hecho</span>}
+          </div>
+          {w.blocks.map((b, i) => b.type === 'note'
+            ? <p key={i} className="info">{b.notes}</p>
+            : <div key={i} className="grp">
+                {b.items.map(it => (
+                  <div key={it.block_item_id} className="item plan-it">
+                    <span>{it.name}</span><span className="num muted">{summary(it)}</span>
+                  </div>
+                ))}
+              </div>)}
+          {sel.doneSession
+            ? <div className="actions">
+                <button className="btn outline" onClick={() => onOpenSession(sel.doneSession!)}>Ver lo que hiciste</button>
+                <button className="btn ghost" onClick={() => startPlanned(w)}>Repetir</button>
+              </div>
+            : <button className="btn pri" onClick={() => startPlanned(w)}><Icon n="play" />Empezar {w.name}</button>}
+        </section>
+      ) : (
+        <section className="card stack">
+          <h2>Descanso</h2>
+          <p className="muted">{next?.workout ? `Próximo: ${next.workout.name}, el ${weekday(next.date)}.` : 'No hay más entrenamientos esta semana.'}</p>
+        </section>
+      )}
+
+      <button className="btn outline" onClick={free}><Icon n="plus" />Entrenar sin plan</button>
+    </>
+  );
+
+  function startPlanned(w: NonNullable<typeof sel.workout>) {
+    start({
+      id: crypto.randomUUID(), name: w.name, started_at: new Date().toISOString(),
+      program_id: plan!.program.id, workout_id: w.id,
+      notes: w.blocks.filter(b => b.type === 'note' && b.notes).map(b => b.notes!),
+      items: w.blocks.flatMap(b => b.items).map(it => ({
+        exercise_id: it.exercise_id, block_item_id: it.block_item_id, targets: it.targets, sets: it.targets.map(newSet),
+        rest_s: it.rest_s, interval: it.interval,
+      })),
+    });
   }
-  return <Logger uid={uid} draft={draft} setDraft={setDraft} onDone={onDone} />;
 }
 
 function Logger({ uid, draft, setDraft, onDone }: { uid: string; draft: Draft; setDraft: (d: Draft | null) => void; onDone: () => void }) {
@@ -147,7 +203,9 @@ function ExerciseBlock({ item, sessionId, onSet, onAdd, onRemoveSet, onRemove }:
   const [menu, setMenu] = useState(false), [running, setRunning] = useState(false);
   if (!ex) return <p className="info">Ejercicio no disponible.</p>;
   const metrics = ex.metrics;
-  const cols = `28px minmax(0,1.1fr) repeat(${metrics.length},minmax(0,1fr)) 44px`;
+  // On phones the "Anterior" column goes: those values are already the placeholders, and the inputs need the room
+  const wide = useWide();
+  const cols = wide ? `28px minmax(0,1.1fr) repeat(${metrics.length},minmax(0,1fr)) 44px` : `24px repeat(${metrics.length},minmax(0,1fr)) 44px`;
   // Sets done now that beat this exercise's history get a trophy instead of the check
   const prs = newRecords(hist, item.sets.filter(x => x.done).map(x => ({
     id: x.id, exercise_id: item.exercise_id, completed_at: x.at ?? null, ...setColumns(metrics, x.v),
@@ -176,16 +234,17 @@ function ExerciseBlock({ item, sessionId, onSet, onAdd, onRemoveSet, onRemove }:
         <h3>{ex.name}</h3>
         <button className="btn sm ghost icon" aria-label={`Opciones de ${ex.name}`} title="Opciones" onClick={() => setMenu(true)}><Icon n="dots-three" /></button>
       </header>
+      {!wide && prev.length > 0 && <p className="muted" style={{ fontSize: 13 }}>Anterior: {prev.map(x => fmtSet(x)).join('; ')}</p>}
       <LoadLine metrics={ex.metrics} barbell={!!ex.equipment?.includes('barra')} item={item} />
       {item.interval && <button className="btn outline" onClick={() => setRunning(true)}><Icon n="timer" />Iniciar intervalos</button>}
       {running && item.interval && <IntervalRunner name={ex.name} rounds={item.interval.rounds} rest={item.interval.rest_s}
         work={parseDuration(item.targets?.[0]?.duration ?? '') ?? 60} onClose={() => setRunning(false)} />}
       <div className="sets" style={{ gridTemplateColumns: cols }}>
-        <div className="sh"><span aria-label="Serie">#</span><span>Anterior</span>{metrics.map(m => <span key={m}>{METRIC_LABEL[m].label}</span>)}<span /></div>
+        <div className="sh"><span aria-label="Serie">#</span>{wide && <span>Anterior</span>}{metrics.map(m => <span key={m}>{METRIC_LABEL[m].label}</span>)}<span /></div>
         {item.sets.map((s, i) => (
           <div key={s.id} className={'srow' + (s.done ? ' ok' : '')}>
             <span className="sn">{i + 1}</span>
-            <span className="pv">{prev[i] ? fmtSet(prev[i]) : '-'}</span>
+            {wide && <span className="pv">{prev[i] ? fmtSet(prev[i]) : '-'}</span>}
             {metrics.map(m => m === 'side'
               ? <button key={m} className="side" onClick={() => onSet(i, { ...s, v: { ...s.v, side: s.v.side === 'L' ? 'R' : 'L' } })} aria-label="Lado">{s.v.side === 'R' ? 'Der' : s.v.side === 'L' ? 'Izq' : '-'}</button>
               : <input key={m} value={s.v[m] ?? ''} placeholder={item.targets?.[i]?.[m] || (prev[i] ? toInput(m, prev[i]!) : '')}
@@ -255,9 +314,16 @@ function useExerciseHistory(exerciseId: string, sessionId: string) {
 }
 
 /** Reloads whenever no session is in progress, so a finished workout shows as done */
+function useWide() {
+  const q = '(min-width: 520px)';
+  const [wide, setWide] = useState(() => matchMedia(q).matches);
+  useEffect(() => { const m = matchMedia(q), f = () => setWide(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  return wide;
+}
+
 function usePlan(uid: string, idle: boolean) {
   const [p, setP] = useState<Planned | null>(() => cachedPlan(uid));
-  useEffect(() => { if (idle) loadToday(uid).then(x => setP(x ?? null), () => { /* offline: keep cache */ }); }, [uid, idle]);
+  useEffect(() => { if (idle) loadWeek(uid).then(x => setP(x ?? null), () => { /* offline: keep cache */ }); }, [uid, idle]);
   return p;
 }
 
