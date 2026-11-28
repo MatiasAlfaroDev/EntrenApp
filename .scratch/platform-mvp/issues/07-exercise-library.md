@@ -4,8 +4,14 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Search/filter by name and category
-- [ ] Create/edit with metric picker (at least one metric)
-- [ ] Coach exercises show up for linked athletes
+- [x] Search/filter by name and category
+- [x] Create/edit with metric picker (at least one metric)
+- [x] Coach exercises show up for linked athletes
+
+## Comments
+
+- Verified: coach created "Sentadilla búlgara" (load, reps, RIR, side) from the console; RLS lets the linked athlete read it, and the athlete picker labels it "Entrenador".
+- The exercise form is shared (`packages/ui/exercise.tsx`); coaches also get video + instructions.
+- Same commit: design pass per the user (taste skill + shadcn-like). Theme rewritten to shadcn conventions, Geist font, skeletons and inline errors on coach lists, `fmtSet` uses commas instead of stacked middle dots.

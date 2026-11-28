@@ -86,7 +86,7 @@ function Logger({ uid, draft, setDraft, onDone }: { uid: string; draft: Draft; s
           onRemove={() => { removeSets(it.sets); update(items => items.filter((_, j) => j !== xi)); }} />
       ))}
 
-      <button className="btn" onClick={() => setPicking(true)}><Icon n="plus" />Añadir ejercicio</button>
+      <button className="btn outline" onClick={() => setPicking(true)}><Icon n="plus" />Añadir ejercicio</button>
       {confirmDiscard
         ? <div className="row"><span className="muted">¿Descartar la sesión y sus series?</span>
             <button className="btn danger sm" onClick={() => { write('delete', 'sessions', { id: draft.id }); setDraft(null); }}>Descartar</button>

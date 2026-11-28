@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Icon } from '@entrenapp/ui/kit';
+import { errText, Icon, Skeleton } from '@entrenapp/ui/kit';
 import { SESSION_SELECT, SessionCard, type SessionData } from '@entrenapp/ui/session';
 import { db } from './db';
 
 export function AthletePage({ athleteId, uid }: { athleteId: string; uid: string }) {
   const [name, setName] = useState('');
   const [sessions, setSessions] = useState<SessionData[] | null>(null);
-  const [live, setLive] = useState(false);
+  const [live, setLive] = useState(false), [err, setErr] = useState('');
 
   const load = useCallback(() => {
     db.from('sessions').select(SESSION_SELECT).eq('athlete_id', athleteId).in('status', ['done', 'in_progress'])
       .order('started_at', { ascending: false }).limit(50)
-      .then(({ data }) => setSessions((data ?? []) as unknown as SessionData[]));
+      .then(({ data, error }) => { setErr(error ? errText(error) : ''); if (data) setSessions(data as unknown as SessionData[]); });
   }, [athleteId]);
 
   useEffect(() => {
@@ -36,6 +36,8 @@ export function AthletePage({ athleteId, uid }: { athleteId: string; uid: string
         </div>
         {live && <span className="chip on"><Icon n="broadcast" /> En vivo</span>}
       </div>
+      {err && <p className="info err" role="alert">No se pudieron cargar las sesiones: {err} <button className="btn sm" onClick={load}>Reintentar</button></p>}
+      {!sessions && !err && <div style={{ maxWidth: 720 }}><Skeleton rows={3} h={140} /></div>}
       {sessions && !sessions.length && <div className="empty card"><Icon n="barbell" /><p>Todavía no registró sesiones.</p></div>}
       <div className="stack" style={{ maxWidth: 720 }}>
         {sessions?.map(s => (

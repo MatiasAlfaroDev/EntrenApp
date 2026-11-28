@@ -75,7 +75,7 @@ export function CoachSection({ uid }: { uid: string }) {
         try { await join(code); setCode(''); reload(); } catch (x) { setErr(errText(x)); }
       }}>
         <input className="field" style={{ flex: 1, textTransform: 'uppercase' }} placeholder="Código" value={code} onChange={e => setCode(e.target.value)} aria-label="Código de entrenador" maxLength={12} />
-        <button className="btn" disabled={!code.trim()}><Icon n="link" />Unirme</button>
+        <button className="btn outline" disabled={!code.trim()}><Icon n="link" />Unirme</button>
       </form>
       {err && <p className="err" role="alert">{err}</p>}
     </section>

@@ -17,7 +17,7 @@ export type Tab = (typeof TABS)[number][0];
 
 export function App() {
   const session = useSession(db);
-  if (session === undefined) return <div className="boot">Cargando…</div>;
+  if (session === undefined) return <div className="boot" aria-busy="true" />;
   if (!session) return <AuthScreen db={db} title="Entreno" subtitle="Tu registro de entrenamiento." />;
   return <Shell session={session} />;
 }

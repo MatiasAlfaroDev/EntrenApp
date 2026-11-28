@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { AuthScreen, Icon, useSession } from '@entrenapp/ui/kit';
 import { db, useRoute } from './db';
 import { AthletePage } from './AthletePage';
+import { Exercises } from './Exercises';
 import { Roster } from './Roster';
 
 export type Org = { id: string; name: string; role: string };
@@ -15,7 +16,7 @@ const NAV = [
 
 export function App() {
   const session = useSession(db);
-  if (session === undefined) return <div className="boot">Cargando…</div>;
+  if (session === undefined) return <div className="boot" aria-busy="true" />;
   if (!session) return <AuthScreen db={db} title="Entreno Coach" subtitle="Consola para entrenadores." />;
   return <Staff session={session} />;
 }
@@ -27,7 +28,7 @@ function Staff({ session }: { session: Session }) {
       .then(({ data }) => setOrg(data?.organizations ? { ...data.organizations, role: data.role } : null));
   }, [session.user.id]);
 
-  if (org === undefined) return <div className="boot">Cargando…</div>;
+  if (org === undefined) return <div className="boot" aria-busy="true" />;
   if (!org) return (
     <main className="auth"><div className="stack">
       <h1>Sin acceso</h1>
@@ -55,6 +56,7 @@ function Shell({ org, session }: { org: Org; session: Session }) {
       <main className="content">
         {section === 'atletas' && id ? <AthletePage athleteId={id} uid={session.user.id} />
           : section === 'atletas' ? <Roster org={org} uid={session.user.id} />
+          : section === 'ejercicios' ? <Exercises org={org} />
           : <div className="empty"><Icon n="hammer" /><p>Próximamente</p></div>}
       </main>
     </div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { errText, Icon } from '@entrenapp/ui/kit';
+import { errText, Icon, Skeleton } from '@entrenapp/ui/kit';
 import { ago, ATHLETE_URL, db, dShort, go } from './db';
 import type { Org } from './App';
 
@@ -8,12 +8,14 @@ type Invite = { id: string; code: string; expires_at: string; uses: number; max_
 
 export function Roster({ org, uid }: { org: Org; uid: string }) {
   const [athletes, setAthletes] = useState<Athlete[] | null>(null);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(''), [err, setErr] = useState('');
 
   const load = useCallback(async () => {
-    const { data: links } = await db.from('coach_athletes')
+    const { data: links, error } = await db.from('coach_athletes')
       .select('id, athlete_id, linked_at, athlete:profiles!coach_athletes_athlete_id_fkey(full_name)')
       .eq('org_id', org.id).eq('status', 'active');
+    if (error) { setErr(errText(error)); return; }
+    setErr('');
     const ids = (links ?? []).map(l => l.athlete_id);
     const { data: sessions } = ids.length
       ? await db.from('sessions').select('athlete_id, started_at').in('athlete_id', ids).eq('status', 'done')
@@ -39,10 +41,12 @@ export function Roster({ org, uid }: { org: Org; uid: string }) {
         <input className="field" style={{ maxWidth: 280 }} type="search" placeholder="Buscar atleta" value={q} onChange={e => setQ(e.target.value)} aria-label="Buscar atleta" />
       </div>
       <div className="two">
-        <div>
+        <div className="stack">
+          {err && <p className="info err" role="alert">No se pudo cargar la lista: {err} <button className="btn sm" onClick={load}>Reintentar</button></p>}
+          {!athletes && !err && <Skeleton rows={4} h={48} />}
           {athletes && !athletes.length
             ? <div className="empty card"><Icon n="users" /><p>Todavía no hay atletas.</p><p>Compartí un código de invitación para que se unan.</p></div>
-            : <table className="tbl">
+            : athletes && <table className="tbl">
                 <thead><tr><th>Atleta</th><th>Última sesión</th><th>Últimos 7 días</th><th>Desde</th><th /></tr></thead>
                 <tbody>
                   {list.map(a => (
@@ -94,7 +98,7 @@ function Invites({ org, uid }: { org: Org; uid: string }) {
       {list.map(i => (
         <div key={i.id} className="stack" style={{ gap: 4, borderTop: '.5px solid var(--line)', paddingTop: 10 }}>
           <div className="spread"><span className="code">{i.code}</span>
-            <button className="btn sm" onClick={() => copy(i.code)}><Icon n={copied === i.code ? 'check' : 'link'} />{copied === i.code ? 'Copiado' : 'Copiar enlace'}</button></div>
+            <button className="btn sm outline" onClick={() => copy(i.code)}><Icon n={copied === i.code ? 'check' : 'link'} />{copied === i.code ? 'Copiado' : 'Copiar enlace'}</button></div>
           <span className="muted" style={{ fontSize: 13 }}>{i.max_uses > 1 ? `${i.uses}/${i.max_uses} usos` : 'Un uso'} · vence {dShort(i.expires_at)}</span>
         </div>
       ))}

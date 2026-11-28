@@ -76,7 +76,7 @@ export interface SetValues {
   rounds?: number | null; side?: string | null; extra?: { custom?: string } | unknown;
 }
 
-/** "100 kg × 5 · RIR 2", "400 m · 1:25 · 172 ppm", "45 s" */
+/** "100 kg × 5, RIR 2", "400 m en 1:25, 172 ppm", "45 s" */
 export function fmtSet(s: SetValues): string {
   const has = (v: unknown): v is number => typeof v === 'number';
   const out: string[] = [];
@@ -85,8 +85,9 @@ export function fmtSet(s: SetValues): string {
   else if (has(s.reps)) out.push(`${s.reps} reps`);
   if (has(s.rir)) out.push(`RIR ${s.rir}`);
   if (has(s.rpe)) out.push(`RPE ${fmtNum(s.rpe, 1)}`);
-  if (has(s.distance_m)) out.push(fmtDistance(s.distance_m));
-  if (has(s.duration_s)) out.push(fmtDuration(s.duration_s));
+  if (has(s.distance_m) && has(s.duration_s)) out.push(`${fmtDistance(s.distance_m)} en ${fmtDuration(s.duration_s)}`);
+  else if (has(s.distance_m)) out.push(fmtDistance(s.distance_m));
+  else if (has(s.duration_s)) out.push(fmtDuration(s.duration_s));
   if (has(s.speed_ms)) out.push(`${fmtNum(s.speed_ms)} m/s`);
   if (has(s.heart_rate_avg)) out.push(`${s.heart_rate_avg} ppm`);
   if (has(s.height_cm)) out.push(`${fmtNum(s.height_cm, 1)} cm`);
@@ -95,7 +96,7 @@ export function fmtSet(s: SetValues): string {
   if (s.side) out.push(s.side === 'L' ? 'izq.' : 'der.');
   const custom = (s.extra as { custom?: unknown } | undefined)?.custom;
   if (typeof custom === 'string' && custom) out.push(custom);
-  return out.join(' · ');
+  return out.join(', ');
 }
 
 /** pace in seconds per km → "4:35 /km" */

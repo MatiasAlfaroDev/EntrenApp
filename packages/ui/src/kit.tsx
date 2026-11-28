@@ -3,12 +3,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import type { DB } from '@entrenapp/core';
+import '@fontsource-variable/geist/wght.css';
 import '@phosphor-icons/web/bold/style.css';
 import '@phosphor-icons/web/fill/style.css';
 
 /** Phosphor icon by name, e.g. <Icon n="users" /> */
 export const Icon = ({ n, fill, label }: { n: string; fill?: boolean; label?: string }) => (
   <i className={`i ph-${fill ? 'fill' : 'bold'} ph-${n}`} aria-hidden={label ? undefined : true} aria-label={label} />
+);
+
+export const Skeleton = ({ rows = 3, h = 56 }: { rows?: number; h?: number }) => (
+  <div className="stack" aria-busy="true" aria-label="Cargando">
+    {Array.from({ length: rows }, (_, i) => <div key={i} className="sk" style={{ height: h }} />)}
+  </div>
 );
 
 /** undefined while loading, null when signed out */
@@ -32,7 +39,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="sheet" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="sheet-in" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="sheet-h"><h2>{title}</h2><button className="btn sm" onClick={onClose} aria-label="Cerrar"><Icon n="x" /></button></div>
+        <div className="sheet-h"><h2>{title}</h2><button className="btn sm ghost" onClick={onClose} aria-label="Cerrar"><Icon n="x" /></button></div>
         {children}
       </div>
     </div>
