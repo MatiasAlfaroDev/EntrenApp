@@ -68,6 +68,36 @@ export function fmtDuration(sec: number): string {
 /** metres → "400 m" or "5,2 km" */
 export const fmtDistance = (m: number) => (m >= 1000 ? `${fmtNum(m / 1000, 2)} km` : `${fmtNum(m, 0)} m`);
 
+/** A logged set as stored in set_logs (metric columns only) */
+export interface SetValues {
+  load_kg?: number | null; reps?: number | null; rir?: number | null; rpe?: number | null;
+  duration_s?: number | null; distance_m?: number | null; speed_ms?: number | null;
+  heart_rate_avg?: number | null; height_cm?: number | null; calories?: number | null;
+  rounds?: number | null; side?: string | null; extra?: { custom?: string } | unknown;
+}
+
+/** "100 kg × 5 · RIR 2", "400 m · 1:25 · 172 ppm", "45 s" */
+export function fmtSet(s: SetValues): string {
+  const has = (v: unknown): v is number => typeof v === 'number';
+  const out: string[] = [];
+  if (has(s.load_kg) && has(s.reps)) out.push(`${fmtNum(s.load_kg)} kg × ${s.reps}`);
+  else if (has(s.load_kg)) out.push(`${fmtNum(s.load_kg)} kg`);
+  else if (has(s.reps)) out.push(`${s.reps} reps`);
+  if (has(s.rir)) out.push(`RIR ${s.rir}`);
+  if (has(s.rpe)) out.push(`RPE ${fmtNum(s.rpe, 1)}`);
+  if (has(s.distance_m)) out.push(fmtDistance(s.distance_m));
+  if (has(s.duration_s)) out.push(fmtDuration(s.duration_s));
+  if (has(s.speed_ms)) out.push(`${fmtNum(s.speed_ms)} m/s`);
+  if (has(s.heart_rate_avg)) out.push(`${s.heart_rate_avg} ppm`);
+  if (has(s.height_cm)) out.push(`${fmtNum(s.height_cm, 1)} cm`);
+  if (has(s.calories)) out.push(`${s.calories} kcal`);
+  if (has(s.rounds)) out.push(`${s.rounds} rondas`);
+  if (s.side) out.push(s.side === 'L' ? 'izq.' : 'der.');
+  const custom = (s.extra as { custom?: unknown } | undefined)?.custom;
+  if (typeof custom === 'string' && custom) out.push(custom);
+  return out.join(' · ');
+}
+
 /** pace in seconds per km → "4:35 /km" */
 export function pacePerKm(distanceM: number, durationS: number): number | null {
   return distanceM > 0 && durationS > 0 ? (durationS / distanceM) * 1000 : null;

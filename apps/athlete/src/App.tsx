@@ -2,7 +2,9 @@ import { useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AuthScreen, Icon, useSession } from '@entrenapp/ui/kit';
 import { db } from './db';
+import { History } from './History';
 import { Settings } from './Settings';
+import { Today } from './Today';
 
 const TABS = [
   ['hoy', 'Hoy', 'barbell'],
@@ -24,7 +26,10 @@ function Shell({ session }: { session: Session }) {
   return (
     <>
       <main className="page"><div className="wrap">
-        {tab === 'ajustes' ? <Settings session={session} /> : <div className="empty"><Icon n={TABS.find(t => t[0] === tab)![2]} /><p>Próximamente</p></div>}
+        {tab === 'hoy' ? <Today uid={session.user.id} onDone={() => setTab('hist')} />
+          : tab === 'hist' ? <History uid={session.user.id} />
+          : tab === 'ajustes' ? <Settings session={session} />
+          : <div className="empty"><Icon n="chart-line-up" /><p>Próximamente</p></div>}
       </div></main>
       <nav className="tabs" aria-label="Secciones"><div className="in">
         {TABS.map(([k, label, icon]) => (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  acwr, e1rm, fmtDistance, fmtDuration, newRecords, parseDuration, parseNum, platesFor,
+  acwr, e1rm, fmtDistance, fmtSet, fmtDuration, newRecords, parseDuration, parseNum, platesFor,
   repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
 } from './index';
 
@@ -46,6 +46,16 @@ describe('metrics', () => {
     expect(parseDuration('1:05')).toBe(65);
     expect(parseDuration('1:02:10')).toBe(3730);
     expect(parseDuration('a:10')).toBeNull();
+  });
+  it('formats a logged set for whatever metrics the exercise has', () => {
+    expect(fmtSet({ load_kg: 100, reps: 5, rir: 2 })).toBe('100 kg × 5 · RIR 2');
+    expect(fmtSet({ load_kg: 82.5, reps: 8, rpe: 8.5 })).toBe('82,5 kg × 8 · RPE 8,5');
+    expect(fmtSet({ distance_m: 400, duration_s: 85, heart_rate_avg: 172 })).toBe('400 m · 1:25 · 172 ppm');
+    expect(fmtSet({ duration_s: 45 })).toBe('45 s');
+    expect(fmtSet({ reps: 12 })).toBe('12 reps');
+    expect(fmtSet({ load_kg: 20, reps: 10, side: 'L' })).toBe('20 kg × 10 · izq.');
+    expect(fmtSet({ height_cm: 52, extra: { custom: '7/10' } })).toBe('52 cm · 7/10');
+    expect(fmtSet({})).toBe('');
   });
   it('formats in Spanish metric', () => {
     expect(fmtDuration(45)).toBe('45 s');

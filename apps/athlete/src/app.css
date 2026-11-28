@@ -11,4 +11,27 @@ nav.tabs .in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:re
 nav.tabs button{background:none;border:0;color:var(--muted);font-size:11px;font-weight:500;display:grid;place-content:center;justify-items:center;gap:3px}
 nav.tabs button .i{font-size:24px}
 nav.tabs button.on{color:var(--accent-ink)}
+.title-in{flex:1;min-width:0;border:0;background:none;color:var(--fg);font:700 24px var(--sans);letter-spacing:-.015em;padding:4px 0;border-radius:8px}
+.title-in:focus{outline:none;box-shadow:0 2px 0 var(--accent-ink)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips .chip{border:0;height:32px;padding:0 12px}
+
+/* Set logging grid; columns come from the exercise's metrics */
+.ex{display:grid;gap:8px;min-width:0}
+.sets{display:grid;column-gap:6px;row-gap:4px;align-items:center;font-variant-numeric:tabular-nums}
+.sh,.srow{grid-column:1/-1;display:grid;grid-template-columns:subgrid;align-items:center}
+.sh span{font-size:12px;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sh span:nth-child(-n+2){text-align:left}
+.srow{border-radius:12px;transition:background-color .2s}
+.srow.ok{background:var(--done)}
+.sn{height:44px;display:grid;place-items:center;font:600 15px var(--num)}
+.pv{font:400 13px var(--num);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sets input,.sets .side{width:100%;min-width:0;height:44px;border:0;border-radius:10px;background:var(--surface-2);color:var(--fg);text-align:center;font:600 17px var(--num);padding:0 4px;-webkit-appearance:none;appearance:none}
+.sets input::placeholder{color:var(--muted);font-weight:500;opacity:1}
+.sets input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--accent-ink);background:var(--surface)}
+.srow.ok input,.srow.ok .side{background:transparent}
+.ck{height:44px;width:44px;border:0;border-radius:10px;background:var(--surface-2);color:var(--muted);font-size:20px;display:grid;place-items:center}
+.srow.ok .ck{background:var(--accent);color:var(--on-accent)}
+.hx{display:grid;gap:2px;font-size:14px;padding-top:8px;border-top:.5px solid var(--line)}
+
 @media (prefers-reduced-transparency:reduce){.top,nav.tabs{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
