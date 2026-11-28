@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { errText } from '@entrenapp/ui/kit';
+import { CoachSection } from './Coach';
 import { db } from './db';
 
 export function Settings({ session }: { session: Session }) {
@@ -30,6 +31,7 @@ export function Settings({ session }: { session: Session }) {
         {err && <p className="err" role="alert">{err}</p>}
         <button className="btn pri" disabled={name.trim() === saved}>Guardar</button>
       </form>
+      <CoachSection uid={uid} />
       <button className="btn danger" onClick={() => db.auth.signOut()}>Cerrar sesión</button>
     </>
   );

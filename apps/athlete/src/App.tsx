@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AuthScreen, Icon, useSession } from '@entrenapp/ui/kit';
+import { JoinPrompt } from './Coach';
 import { db } from './db';
 import { History } from './History';
 import { Settings } from './Settings';
@@ -26,6 +27,7 @@ function Shell({ session }: { session: Session }) {
   return (
     <>
       <main className="page"><div className="wrap">
+        <JoinPrompt onJoined={() => setTab('ajustes')} />
         {tab === 'hoy' ? <Today uid={session.user.id} onDone={() => setTab('hist')} />
           : tab === 'hist' ? <History uid={session.user.id} />
           : tab === 'ajustes' ? <Settings session={session} />
