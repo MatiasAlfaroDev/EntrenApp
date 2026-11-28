@@ -40,52 +40,66 @@ export function prLabels(sessions: SessionData[]): Map<string, string> {
   return out;
 }
 
-const dLong = (t: string) => new Date(t).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
+const dShort = (t: string) => new Date(t).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' });
 const hm = (t: string) => new Date(t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
 
+/** One day: a summary row that opens to show the sets and the comment thread */
 export function SessionCard({ s, me, onComment, badge }: {
   s: SessionData; me: string;
   onComment?: (body: string) => Promise<void>;
   badge?: (set: SessionSet) => string | null;   // e.g. a PR label
 }) {
-  const [text, setText] = useState(''), [open, setOpen] = useState(false), [busy, setBusy] = useState(false);
+  const live = s.status === 'in_progress';
+  const [open, setOpen] = useState(live), [text, setText] = useState(''), [busy, setBusy] = useState(false);
   const groups = new Map<string, SessionSet[]>();
   for (const x of [...s.set_logs].filter(x => x.completed_at).sort((a, b) => a.set_no - b.set_no))
     groups.set(x.exercise_id, [...(groups.get(x.exercise_id) ?? []), x]);
   const comments = [...(s.comments ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
+  const names = [...groups.values()].map(g => g[0]?.exercises?.name ?? 'Ejercicio');
+  const nSets = [...groups.values()].reduce((n, g) => n + g.length, 0);
+  const prs = badge ? [...groups.values()].flat().filter(x => badge(x)).length : 0;
 
   return (
-    <article className="card stack" style={{ gap: 8 }}>
-      <div className="spread">
-        <h3>{s.name}</h3>
-        <span className="muted num">{s.status === 'in_progress' ? <span className="chip on">En curso</span> : s.duration_s ? Math.round(s.duration_s / 60) + ' min' : ''}</span>
-      </div>
-      {s.started_at && <p className="muted" style={{ marginTop: -6, fontSize: 14 }}>{dLong(s.started_at)}</p>}
-      {[...groups].map(([exId, sets]) => (
-        <div key={exId} className="hx">
-          <b>{sets[0]?.exercises?.name ?? 'Ejercicio'}</b>
-          {sets.map(x => {
-            const b = badge?.(x);
-            return <span key={x.id} className="num muted">{fmtSet(x)}{b && <> <span className="chip on">{b}</span></>}</span>;
-          })}
-        </div>
-      ))}
-      {!groups.size && <p className="muted" style={{ fontSize: 14 }}>Sin series registradas.</p>}
-      {comments.map(c => (
-        <div key={c.id} className={'cm' + (c.author_id === me ? ' me' : '')}>
-          <b>{c.author_id === me ? 'Vos' : c.author?.full_name ?? 'Entrenador'}</b> <span className="muted">{hm(c.created_at)}</span>
-          <p>{c.body}</p>
-        </div>
-      ))}
-      {onComment && (open
-        ? <form className="row" onSubmit={async e => {
-            e.preventDefault(); if (!text.trim()) return;
-            setBusy(true); await onComment(text.trim()); setText(''); setBusy(false);
-          }}>
-            <input className="field" style={{ flex: 1 }} value={text} onChange={e => setText(e.target.value)} placeholder="Escribí un comentario" aria-label="Comentario" autoFocus maxLength={2000} />
-            <button className="btn pri" disabled={busy || !text.trim()}>Enviar</button>
-          </form>
-        : <button className="btn sm ghost" style={{ justifySelf: 'start' }} onClick={() => setOpen(true)}><Icon n="chat-circle" />Comentar</button>)}
+    <article className={'card sess' + (open ? ' open' : '')}>
+      <button className="sess-h" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <span className="stack" style={{ gap: 2, minWidth: 0 }}>
+          <span className="muted" style={{ fontSize: 13 }}>{s.started_at && dShort(s.started_at)}</span>
+          <b>{s.name}</b>
+          <span className="muted sess-ex">{names.length ? names.slice(0, 3).join(', ') + (names.length > 3 ? ` y ${names.length - 3} más` : '') : 'Sin series registradas'}</span>
+          <span className="row" style={{ gap: 6, marginTop: 4 }}>
+            {live && <span className="chip on">En curso</span>}
+            <span className="chip">{nSets} {nSets === 1 ? 'serie' : 'series'}</span>
+            {!!s.duration_s && <span className="chip">{s.duration_s < 60 ? "menos de 1 min" : `${Math.round(s.duration_s / 60)} min`}</span>}
+            {prs > 0 && <span className="chip on"><Icon n="trophy" fill />{prs}</span>}
+            {comments.length > 0 && <span className="chip"><Icon n="chat-circle" />{comments.length}</span>}
+          </span>
+        </span>
+        <Icon n="caret-down" />
+      </button>
+      {open && <div className="stack sess-body" style={{ gap: 8 }}>
+        {[...groups].map(([exId, sets]) => (
+          <div key={exId} className="hx">
+            <b>{sets[0]?.exercises?.name ?? 'Ejercicio'}</b>
+            {sets.map(x => {
+              const b = badge?.(x);
+              return <span key={x.id} className="num muted">{fmtSet(x)}{b && <> <span className="chip on">{b}</span></>}</span>;
+            })}
+          </div>
+        ))}
+        {comments.map(c => (
+          <div key={c.id} className={'cm' + (c.author_id === me ? ' me' : '')}>
+            <b>{c.author_id === me ? 'Vos' : c.author?.full_name ?? 'Entrenador'}</b> <span className="muted">{hm(c.created_at)}</span>
+            <p>{c.body}</p>
+          </div>
+        ))}
+        {onComment && <form className="row" onSubmit={async e => {
+          e.preventDefault(); if (!text.trim()) return;
+          setBusy(true); await onComment(text.trim()); setText(''); setBusy(false);
+        }}>
+          <input className="field" style={{ flex: 1 }} value={text} onChange={e => setText(e.target.value)} placeholder="Escribí un comentario" aria-label="Comentario" maxLength={2000} />
+          <button className="btn pri" disabled={busy || !text.trim()}>Enviar</button>
+        </form>}
+      </div>}
     </article>
   );
 }
