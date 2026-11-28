@@ -56,7 +56,7 @@ function Shell({ org, session }: { org: Org; session: Session }) {
         </div>
       </nav>
       <main className="content">
-        {section === 'atletas' && id ? <AthletePage athleteId={id} uid={session.user.id} />
+        {section === 'atletas' && id ? <AthletePage athleteId={id} uid={session.user.id} org={org} />
           : section === 'atletas' ? <Roster org={org} uid={session.user.id} />
           : section === 'ejercicios' ? <Exercises org={org} />
           : section === 'programas' && id ? <ProgramEditor key={id} programId={id} org={org} />

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   acwr, e1rm, fmtDistance, fmtSet, fmtDuration, newRecords, parseDuration, parseNum, platesFor,
-  fmtTarget, parseTarget, repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
+  fmtTarget, parseTarget, programDay, repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
 } from './index';
 
 describe('strength (ported from index.html)', () => {
@@ -128,6 +128,20 @@ describe('typing prescriptions', () => {
     expect(fmtTarget('duration', { pct: 0.95, of: '5k' })).toBe('95% 5k');
     expect(fmtTarget('reps', 'AMRAP')).toBe('AMRAP');
     expect(fmtTarget('load', undefined)).toBe('');
+  });
+});
+
+describe('schedule', () => {
+  it('maps a date to week and day of a program', () => {
+    expect(programDay('2026-12-01', '2026-12-01')).toEqual({ week: 1, day: 1 });
+    expect(programDay('2026-12-01', '2026-12-07')).toEqual({ week: 1, day: 7 });
+    expect(programDay('2026-12-01', '2026-12-09')).toEqual({ week: 2, day: 2 });
+  });
+  it('is null before the start date', () => {
+    expect(programDay('2026-12-01', '2026-11-30')).toBeNull();
+  });
+  it('is not thrown off by a daylight saving change', () => {
+    expect(programDay('2026-03-27', '2026-03-30')).toEqual({ week: 1, day: 4 });
   });
 });
 

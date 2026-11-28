@@ -2,27 +2,52 @@ import { useEffect, useState } from 'react';
 import { fmtDuration, fmtNum, fmtSet, METRIC_LABEL, type Metric, type SetValues } from '@entrenapp/core';
 import { Icon, Sheet } from '@entrenapp/ui/kit';
 import { db } from './db';
+import { cachedPlan, loadToday, summary, type Planned } from './plan';
 import { exerciseById, hasValue, loadDraft, newSet, saveDraft, setColumns, type Draft, type DraftItem, type DraftSet } from './data';
 import { Picker } from './Picker';
 import { write } from './sync';
 
 const sessionRow = (uid: string, d: Draft, extra: Record<string, unknown> = {}) =>
-  ({ id: d.id, athlete_id: uid, name: d.name || 'Entrenamiento', started_at: d.started_at, status: 'in_progress', ...extra });
+  ({ id: d.id, athlete_id: uid, name: d.name || 'Entrenamiento', started_at: d.started_at, status: 'in_progress',
+     program_id: d.program_id ?? null, workout_id: d.workout_id ?? null, ...extra });
 
 export function Today({ uid, onDone }: { uid: string; onDone: () => void }) {
   const [draft, setDraftState] = useState<Draft | null>(() => loadDraft(uid));
   const setDraft = (d: Draft | null) => { setDraftState(d); saveDraft(uid, d); };
 
+  const plan = usePlan(uid);
+  const start = (d: Draft) => { setDraft(d); write('upsert', 'sessions', sessionRow(uid, d)); };
+  const free = () => start({ id: crypto.randomUUID(), name: 'Entrenamiento libre', started_at: new Date().toISOString(), items: [] });
+
   if (!draft) {
+    const w = plan?.workout;
     return (
       <>
         <h1>Hoy</h1>
-        <div className="empty"><Icon n="barbell" /><p>Sin sesión en curso.</p></div>
-        <button className="btn pri" onClick={() => {
-          const d: Draft = { id: crypto.randomUUID(), name: 'Entrenamiento libre', started_at: new Date().toISOString(), items: [] };
-          setDraft(d);
-          write('upsert', 'sessions', sessionRow(uid, d));
-        }}><Icon n="play" />Empezar entrenamiento</button>
+        {plan && !w && <div className="card stack"><p className="muted">{plan.program.name}, semana {plan.week}</p><h3>Día de descanso</h3></div>}
+        {plan && w && (
+          <article className="card stack">
+            <div className="stack" style={{ gap: 2 }}>
+              <span className="muted" style={{ fontSize: 13 }}>{plan.program.name}, semana {plan.week}, día {plan.day}</span>
+              <h2>{w.name}</h2>
+            </div>
+            {w.blocks.map((b, i) => b.type === 'note'
+              ? <p key={i} className="info">{b.notes}</p>
+              : <div key={i} className="hx">
+                  {b.items.map(it => <span key={it.block_item_id}><b>{it.name}</b> <span className="muted num">{summary(it)}</span></span>)}
+                </div>)}
+            <button className="btn pri" onClick={() => start({
+              id: crypto.randomUUID(), name: w.name, started_at: new Date().toISOString(),
+              program_id: plan.program.id, workout_id: w.id,
+              notes: w.blocks.filter(b => b.type === 'note' && b.notes).map(b => b.notes!),
+              items: w.blocks.flatMap(b => b.items).map(it => ({
+                exercise_id: it.exercise_id, block_item_id: it.block_item_id, targets: it.targets, sets: it.targets.map(newSet),
+              })),
+            })}><Icon n="play" />Empezar</button>
+          </article>
+        )}
+        {!plan && <div className="empty"><Icon n="barbell" /><p>Sin sesión en curso.</p></div>}
+        <button className={plan?.workout ? 'btn outline' : 'btn pri'} onClick={free}><Icon n="plus" />Entrenamiento libre</button>
       </>
     );
   }
@@ -39,6 +64,7 @@ function Logger({ uid, draft, setDraft, onDone }: { uid: string; draft: Draft; s
     if (!ex) return;
     write('upsert', 'set_logs', {
       id: s.id, session_id: draft.id, athlete_id: uid, exercise_id: item.exercise_id, set_no: i + 1, kind: 'work',
+      block_item_id: item.block_item_id ?? null,
       ...setColumns(ex.metrics, s.v), completed_at: s.at ?? null,
     });
   };
@@ -72,6 +98,7 @@ function Logger({ uid, draft, setDraft, onDone }: { uid: string; draft: Draft; s
           onBlur={() => write('upsert', 'sessions', sessionRow(uid, draft))} />
         <button className="btn pri" onClick={finish} disabled={!done}>Terminar</button>
       </div>
+      {draft.notes?.map((n, i) => <p key={i} className="info">{n}</p>)}
       <div className="stats">
         <div><span>Duración</span><b>{Math.floor(elapsed / 60)} min</b></div>
         <div><span>Volumen</span><b>{fmtNum(vol, 0)} kg</b></div>
@@ -116,9 +143,13 @@ function ExerciseBlock({ item, sessionId, onSet, onAdd, onRemoveSet, onRemove }:
     const p = prev[i] ?? prev[prev.length - 1];
     let v = s.v;
     // An empty set copies the last done set of this session, else last session's matching set
+    // An empty set takes the coach's target, else the last done set of this session, else last session
+    const tg = item.targets?.[i];
     const earlier = item.sets.slice(0, i).filter(x => x.done).pop()?.v;
     if (!s.done && !hasValue(metrics, v)) {
-      if (earlier) v = { ...earlier };
+      const fromTarget = tg && Object.fromEntries(metrics.filter(m => usable(m, tg[m])).map(m => [m, tg[m]!]));
+      if (fromTarget && hasValue(metrics, fromTarget)) v = { ...(earlier ?? {}), ...fromTarget };
+      else if (earlier) v = { ...earlier };
       else if (p) v = Object.fromEntries(metrics.map(m => [m, toInput(m, p)]).filter(([, x]) => x));
     }
     if (!s.done && !hasValue(metrics, v)) return;
@@ -139,7 +170,7 @@ function ExerciseBlock({ item, sessionId, onSet, onAdd, onRemoveSet, onRemove }:
             <span className="pv">{prev[i] ? fmtSet(prev[i]) : '-'}</span>
             {metrics.map(m => m === 'side'
               ? <button key={m} className="side" onClick={() => onSet(i, { ...s, v: { ...s.v, side: s.v.side === 'L' ? 'R' : 'L' } })} aria-label="Lado">{s.v.side === 'R' ? 'Der' : s.v.side === 'L' ? 'Izq' : '-'}</button>
-              : <input key={m} value={s.v[m] ?? ''} placeholder={prev[i] ? toInput(m, prev[i]!) : ''}
+              : <input key={m} value={s.v[m] ?? ''} placeholder={item.targets?.[i]?.[m] || (prev[i] ? toInput(m, prev[i]!) : '')}
                   inputMode={m === 'custom' ? 'text' : m === 'duration' ? 'text' : 'decimal'} enterKeyHint="next"
                   aria-label={`${METRIC_LABEL[m].label} serie ${i + 1}`}
                   onChange={e => onSet(i, { ...s, v: { ...s.v, [m]: e.target.value } })} />)}
@@ -186,6 +217,15 @@ function usePrevious(exerciseId: string, sessionId: string) {
   }, [exerciseId, sessionId]);
   return prev;
 }
+
+function usePlan(uid: string) {
+  const [p, setP] = useState<Planned | null>(() => cachedPlan(uid));
+  useEffect(() => { loadToday(uid).then(x => setP(x ?? null), () => { /* offline: keep cache */ }); }, [uid]);
+  return p;
+}
+
+/** A target the athlete can log as-is: a plain number, or m:ss for time */
+const usable = (m: Metric, v?: string) => !!v && (m === 'duration' ? /^\d+:\d{2}$/.test(v) : /^\d+(,\d+)?$/.test(v));
 
 function useNow(ms = 15000) {
   const [now, setNow] = useState(Date.now());

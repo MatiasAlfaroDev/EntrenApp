@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { errText } from '@entrenapp/ui/kit';
 import { CoachSection } from './Coach';
+import { useExercises } from './data';
 import { db } from './db';
+import { TestsPanel } from '@entrenapp/ui/tests';
 
 export function Settings({ session }: { session: Session }) {
   const uid = session.user.id;
+  const exercises = useExercises();
   const [name, setName] = useState(''), [saved, setSaved] = useState(''), [err, setErr] = useState('');
 
   useEffect(() => {
@@ -31,6 +34,7 @@ export function Settings({ session }: { session: Session }) {
         {err && <p className="err" role="alert">{err}</p>}
         <button className="btn pri" disabled={name.trim() === saved}>Guardar</button>
       </form>
+      <TestsPanel db={db} athleteId={uid} exercises={exercises.filter(e => e.metrics.includes('load'))} />
       <CoachSection uid={uid} />
       <button className="btn danger" onClick={() => db.auth.signOut()}>Cerrar sesión</button>
     </>

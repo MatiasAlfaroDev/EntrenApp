@@ -37,8 +37,9 @@ export const exerciseById = (id: string) => exCache.find(e => e.id === id);
 
 /** `at` is when the set was completed; null once unchecked; absent if never saved */
 export type DraftSet = { id: string; v: Partial<Record<Metric, string>>; done: boolean; at?: string | null };
-export type DraftItem = { exercise_id: string; sets: DraftSet[] };
-export type Draft = { id: string; name: string; started_at: string; items: DraftItem[] };
+/** Items from a coach's program carry the prescription they came from and its resolved targets */
+export type DraftItem = { exercise_id: string; sets: DraftSet[]; block_item_id?: string; targets?: Partial<Record<Metric, string>>[] };
+export type Draft = { id: string; name: string; started_at: string; items: DraftItem[]; program_id?: string; workout_id?: string; notes?: string[] };
 
 const draftKey = (uid: string) => `entreno:draft:${uid}`;
 export const loadDraft = (uid: string): Draft | null => load(draftKey(uid), null);

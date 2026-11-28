@@ -2,8 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { errText, Icon, Skeleton } from '@entrenapp/ui/kit';
 import { SESSION_SELECT, SessionCard, type SessionData } from '@entrenapp/ui/session';
 import { db } from './db';
+import { AssignPanel } from './Assign';
+import { useLibrary } from './Exercises';
+import { TestsPanel } from '@entrenapp/ui/tests';
+import type { Org } from './App';
 
-export function AthletePage({ athleteId, uid }: { athleteId: string; uid: string }) {
+export function AthletePage({ athleteId, uid, org }: { athleteId: string; uid: string; org: Org }) {
+  const { list: library } = useLibrary(org.id);
   const [name, setName] = useState('');
   const [sessions, setSessions] = useState<SessionData[] | null>(null);
   const [live, setLive] = useState(false), [err, setErr] = useState('');
@@ -39,13 +44,20 @@ export function AthletePage({ athleteId, uid }: { athleteId: string; uid: string
       {err && <p className="info err" role="alert">No se pudieron cargar las sesiones: {err} <button className="btn sm" onClick={load}>Reintentar</button></p>}
       {!sessions && !err && <div style={{ maxWidth: 720 }}><Skeleton rows={3} h={140} /></div>}
       {sessions && !sessions.length && <div className="empty card"><Icon n="barbell" /><p>Todavía no registró sesiones.</p></div>}
-      <div className="stack" style={{ maxWidth: 720 }}>
+      <div className="two">
+      <div className="stack">
         {sessions?.map(s => (
           <SessionCard key={s.id} s={s} me={uid} onComment={async body => {
             await db.from('comments').insert({ athlete_id: athleteId, session_id: s.id, body });
             load();
           }} />
         ))}
+      </div>
+      <aside className="stack">
+        <AssignPanel orgId={org.id} athleteId={athleteId} />
+        <div className="card"><TestsPanel db={db} athleteId={athleteId}
+          exercises={(library ?? []).filter(e => e.metrics.includes('load') && !e.archived)} /></div>
+      </aside>
       </div>
     </>
   );

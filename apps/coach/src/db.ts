@@ -15,7 +15,9 @@ export function useRoute() {
 }
 export const go = (path: string) => { location.hash = '#/' + path; };
 
-export const dShort = (t: string) => new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'short' });
+// A bare YYYY-MM-DD is a calendar date, not UTC midnight (which is the previous evening in Uruguay)
+const asDate = (t: string) => new Date(/^\d{4}-\d{2}-\d{2}$/.test(t) ? t + 'T00:00:00' : t);
+export const dShort = (t: string) => asDate(t).toLocaleDateString('es', { day: 'numeric', month: 'short' });
 export const ago = (t: string) => {
   const d = Math.floor((Date.now() - Date.parse(t)) / 864e5);
   return d <= 0 ? 'hoy' : d === 1 ? 'ayer' : `hace ${d} días`;
