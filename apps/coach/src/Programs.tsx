@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { errText, Icon, Sheet, Skeleton } from '@entrenapp/ui/kit';
 import { db, dShort, go } from './db';
 import type { Org } from './App';
+import { TemplatesSheet } from './Templates';
 
 export const SPORTS: Record<string, string> = {
   gym: 'Gimnasio', powerlifting: 'Powerlifting', running: 'Running', football: 'Fútbol', hyrox: 'Hyrox', other: 'Otro',
@@ -9,7 +10,7 @@ export const SPORTS: Record<string, string> = {
 type Row = { id: string; name: string; sport: string | null; weeks: number; updated_at: string };
 
 export function Programs({ org }: { org: Org }) {
-  const [list, setList] = useState<Row[] | null>(null), [err, setErr] = useState(''), [creating, setCreating] = useState(false);
+  const [list, setList] = useState<Row[] | null>(null), [err, setErr] = useState(''), [creating, setCreating] = useState(false), [tpl, setTpl] = useState(false);
   const load = useCallback(() => {
     db.from('programs').select('id,name,sport,weeks,updated_at').eq('org_id', org.id).is('athlete_id', null)
       .neq('status', 'archived').order('updated_at', { ascending: false })
@@ -21,7 +22,10 @@ export function Programs({ org }: { org: Org }) {
     <>
       <div className="head">
         <h1>Programas</h1>
-        <button className="btn pri" onClick={() => setCreating(true)}><Icon n="plus" />Nuevo programa</button>
+        <div className="row">
+          <button className="btn outline" onClick={() => setTpl(true)}><Icon n="stack" />Plantillas de ejemplo</button>
+          <button className="btn pri" onClick={() => setCreating(true)}><Icon n="plus" />Nuevo programa</button>
+        </div>
       </div>
       {err && <p className="info err" role="alert">No se pudieron cargar los programas: {err} <button className="btn sm" onClick={load}>Reintentar</button></p>}
       {!list && !err && <Skeleton rows={3} h={44} />}
@@ -43,6 +47,7 @@ export function Programs({ org }: { org: Org }) {
         </table>
       )}
       {creating && <NewProgram org={org} onClose={() => setCreating(false)} />}
+      {tpl && <TemplatesSheet org={org} onClose={() => setTpl(false)} />}
     </>
   );
 }

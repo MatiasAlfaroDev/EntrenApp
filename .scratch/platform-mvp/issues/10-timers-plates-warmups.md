@@ -16,3 +16,4 @@
 - `intervalPhase` in core has 3 tests. The IntervalRunner screen itself was NOT exercised in a browser yet (it needs a program with an interval block); check it when testing the running template in ticket 12.
 - Plates and warm-ups show only for exercises whose equipment includes "barra".
 - Also fixed: Hoy kept offering a workout already done today; the plan now reloads when no session is active and shows Hecho / Repetir.
+- Update: the IntervalRunner was verified in the browser with the running template (ticket 12).

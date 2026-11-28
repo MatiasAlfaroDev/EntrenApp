@@ -7,3 +7,4 @@ export type { Database, Json } from './db.types';
 export * from './db';
 export * from './outbox';
 export * from './schedule';
+export * from './templates';

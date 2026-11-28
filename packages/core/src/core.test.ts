@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   acwr, e1rm, fmtDistance, fmtSet, fmtDuration, newRecords, parseDuration, parseNum, platesFor,
-  fmtTarget, intervalPhase, parseTarget, programDay, progressPoints, repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
+  fmtTarget, intervalPhase, parseTarget, powerliftingTemplate, programDay, progressPoints, runningTemplate, repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
 } from './index';
 
 describe('strength (ported from index.html)', () => {
@@ -202,6 +202,39 @@ describe('progress', () => {
   });
   it('is null with nothing completed', () => {
     expect(progressPoints([s('a', '2026-11-01', { load_kg: 100, reps: 5, completed_at: null })])).toBeNull();
+  });
+});
+
+describe('starter templates', () => {
+  const pl = powerliftingTemplate();
+  const at = (w: number, d: number) => pl.workouts.find(x => x.week === w && x.day === d)!;
+  const tests: TestResult[] = [{ kind: 'tm', exercise_id: 'sq', value: 150, tested_on: '2026-11-01' }];
+
+  it('powerlifting covers 23 weeks of 5 days', () => {
+    expect(pl.workouts).toHaveLength(115);
+  });
+  it('week 1 squat: 4 sets at 65 % TM, last one AMRAP, rounded to 5 kg like the original', () => {
+    const main = at(1, 1).blocks[0]!.items![0]!;
+    expect(main.exercise).toBe('Sentadilla trasera');
+    expect(main.sets.map(s => s.reps)).toEqual([6, 6, 6, '6+']);
+    expect(resolveSet(main.sets[0]!, 'sq', tests).load).toBe(100);   // r5(0.65 × 150) in index.html
+  });
+  it('week 10 is the deload and week 23 rests from Wednesday', () => {
+    expect(at(10, 2).blocks[0]!.items![0]!.sets).toEqual(Array(3).fill({ load: { pct: 0.6, of: 'tm', round: 5 }, reps: 5, rir: 3 }));
+    expect(at(23, 3).blocks[0]!.type).toBe('note');
+  });
+  it('taper week 20: a top set at 87,5 % and four back-offs at 90 % of it', () => {
+    const s = at(20, 1).blocks[0]!.items![0]!.sets;
+    expect(s).toHaveLength(5);
+    expect(resolveSet(s[0]!, 'sq', tests).load).toBe(130);           // r5(0.875 × 150)
+    expect(resolveSet(s[1]!, 'sq', tests).load).toBe(120);           // r5(0.7875 × 150)
+  });
+  it('running intervals resolve to a split from the 5 km test', () => {
+    const run = runningTemplate();
+    const block = run.workouts.find(w => w.week === 1 && w.day === 1)!.blocks[1]!;
+    expect(block).toMatchObject({ type: 'interval', rounds: 6 });
+    expect(resolveSet(block.items![0]!.sets[0]!, 'x', [{ kind: '5k', exercise_id: null, value: 1200, tested_on: '2026-11-01' }]))
+      .toEqual({ distance: 400, duration: 96 });
   });
 });
 
