@@ -45,7 +45,7 @@ export function ExerciseForm({ initial, full, submitLabel, onSubmit }: {
         {!videoOk && <p className="err">El enlace tiene que empezar con https://</p>}
         <label className="lbl">Instrucciones<textarea className="field" value={instr} onChange={e => setInstr(e.target.value)} maxLength={4000} /></label>
       </>}
-      <button className="btn pri" disabled={busy || !name.trim() || !metrics.length || !videoOk}>{submitLabel}</button>
+      <div className="actions"><button className="btn pri" disabled={busy || !name.trim() || !metrics.length || !videoOk}>{submitLabel}</button></div>
     </form>
   );
 }

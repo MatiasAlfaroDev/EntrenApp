@@ -27,3 +27,13 @@ table.tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--
 .blk>.pitem:first-of-type{border-top:0;padding-top:0}
 .ptbl{display:grid;gap:4px 6px;align-items:center;max-width:640px;font-size:12px}
 .ptbl .field{height:32px;padding:0 8px;font-size:14px;text-align:center}
+
+/* Editor stays near its controls instead of spreading across a wide screen */
+.editor{display:grid;gap:20px;max-width:760px}
+/* Narrow screens: nav sits at the top without stretching, tables scroll sideways */
+@media (max-width:860px){
+  .shell{align-content:start}
+  .side .brand{white-space:nowrap;padding-bottom:4px}
+  .side a{flex:0 0 auto}
+  table.tbl{display:block;overflow-x:auto}
+}

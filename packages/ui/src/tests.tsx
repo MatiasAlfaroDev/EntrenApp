@@ -73,7 +73,7 @@ export function TestsPanel({ db, athleteId, exercises, onChange }: {
             </select>
           )}
           {err && <p className="err">{err}</p>}
-          <div className="row"><button className="btn pri sm" disabled={!ok}>Guardar</button><button type="button" className="btn sm ghost" onClick={() => setAdding(false)}>Cancelar</button></div>
+          <div className="actions"><button type="button" className="btn sm ghost" onClick={() => setAdding(false)}>Cancelar</button><button className="btn pri sm" disabled={!ok}>Guardar</button></div>
         </form>
       )}
     </section>

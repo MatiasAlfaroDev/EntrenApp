@@ -74,7 +74,7 @@ export function AssignPanel({ orgId, athleteId }: { orgId: string; athleteId: st
           <label className="lbl">Empieza<input className="field" type="date" value={start} onChange={e => setStart(e.target.value)} required /></label>
           {current && <p className="muted" style={{ fontSize: 13 }}>Reemplaza a {current.name}. Lo ya registrado no se pierde.</p>}
           {err && <p className="err">{err}</p>}
-          <div className="row"><button className="btn pri sm" disabled={!src}>Asignar</button><button type="button" className="btn sm ghost" onClick={() => setOpen(false)}>Cancelar</button></div>
+          <div className="actions"><button type="button" className="btn sm ghost" onClick={() => setOpen(false)}>Cancelar</button><button className="btn pri sm" disabled={!src}>Asignar</button></div>
         </form>
       )}
     </section>

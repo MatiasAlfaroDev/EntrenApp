@@ -162,3 +162,23 @@ button.item:hover{background:var(--surface-2)}
 .sess.open .sess-h>.i{transform:rotate(180deg)}
 .sess-ex{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sess-body{padding:0 16px 16px}
+
+/* ── Button system rules ──
+   Disabled primary goes neutral (a faded lime reads as olive, not as "off").
+   Icon-only buttons are square so they align with fields and other buttons.
+   .actions is the one way to lay out a form's buttons: right-aligned on desktop,
+   full width on phones (thumb reach). */
+.btn.pri:disabled{background:var(--surface-2);color:var(--muted);box-shadow:none;opacity:1}
+.btn.icon{width:var(--h);padding:0;flex:0 0 auto}
+.btn.icon.sm{width:var(--h-sm)}
+.btn.icon .i{font-size:17px}
+.btn.danger.ghost{border-color:transparent}
+.actions{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
+.actions.start{justify-content:flex-start}
+@media (max-width:640px){.actions:not(.start)>.btn{flex:1 1 0}}
+.info{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.info>.btn{margin-left:auto}
+.upper{text-transform:uppercase}
+.upper::placeholder{text-transform:none}
+.chip.dashed{border-style:dashed}
+.chip .i{font-size:14px}

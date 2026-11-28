@@ -115,7 +115,7 @@ export function ProgressView({ db, athleteId }: { db: DB; athleteId: string }) {
         {table
           ? <div className="grp">{[...p.points].reverse().map(q => <div key={q.set_id} className="item"><span>{fmtDay(q.day)}</span><span className="num">{fmtV(p.kind, q.value)}</span></div>)}</div>
           : <ProgressChart p={p} />}
-        <button className="btn sm ghost" style={{ justifySelf: 'start' }} onClick={() => setTable(!table)}>
+        <button className="btn sm outline" style={{ justifySelf: 'start' }} onClick={() => setTable(!table)}>
           <Icon n={table ? 'chart-line-up' : 'table'} />{table ? 'Ver gráfico' : 'Ver tabla'}</button>
       </>}
     </section>

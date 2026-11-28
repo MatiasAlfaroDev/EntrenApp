@@ -75,8 +75,8 @@ export function Exercises({ org }: { org: Org }) {
         <Sheet title={edit === 'new' ? 'Nuevo ejercicio' : 'Editar ejercicio'} onClose={() => setEdit(null)}>
           <ExerciseForm full initial={edit === 'new' ? { name: q } : edit} submitLabel="Guardar" onSubmit={save} />
           {err && <p className="err">{err}</p>}
-          {edit !== 'new' && <button className="btn danger" onClick={() => setArchivedFlag(edit, !edit.archived)}>
-            <Icon n={edit.archived ? 'arrow-counter-clockwise' : 'archive'} />{edit.archived ? 'Restaurar' : 'Archivar'}</button>}
+          {edit !== 'new' && <div className="actions start"><button className={edit.archived ? 'btn outline' : 'btn danger'} onClick={() => setArchivedFlag(edit, !edit.archived)}>
+            <Icon n={edit.archived ? 'arrow-counter-clockwise' : 'archive'} />{edit.archived ? 'Restaurar' : 'Archivar'}</button></div>}
         </Sheet>
       )}
     </>

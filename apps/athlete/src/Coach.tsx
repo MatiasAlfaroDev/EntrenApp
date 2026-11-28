@@ -74,7 +74,7 @@ export function CoachSection({ uid }: { uid: string }) {
         e.preventDefault(); setErr('');
         try { await join(code); setCode(''); reload(); } catch (x) { setErr(errText(x)); }
       }}>
-        <input className="field" style={{ flex: 1, textTransform: 'uppercase' }} placeholder="Código" value={code} onChange={e => setCode(e.target.value)} aria-label="Código de entrenador" maxLength={12} />
+        <input className="field upper" style={{ flex: 1 }} placeholder="Código" value={code} onChange={e => setCode(e.target.value)} aria-label="Código de entrenador" maxLength={12} />
         <button className="btn outline" disabled={!code.trim()}><Icon n="link" />Unirme</button>
       </form>
       {err && <p className="err" role="alert">{err}</p>}

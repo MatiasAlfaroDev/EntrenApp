@@ -44,7 +44,7 @@ export function ProgramEditor({ programId, org }: { programId: string; org: Org 
   const nextDay = Math.min(7, Math.max(0, ...thisWeek.map(w => w.day)) + 1);
 
   return (
-    <>
+    <div className="editor">
       <div className="head">
         <div className="stack" style={{ gap: 2, flex: 1 }}>
           <a href="#/programas" className="muted" style={{ textDecoration: 'none', fontSize: 14 }}><Icon n="caret-left" /> Programas</a>
@@ -60,11 +60,12 @@ export function ProgramEditor({ programId, org }: { programId: string; org: Org 
       <div className="spread" style={{ flexWrap: 'wrap' }}>
         <div className="chips" role="tablist" aria-label="Semana">
           {Array.from({ length: program.weeks }, (_, i) => i + 1).map(n => (
-            <button key={n} role="tab" aria-selected={n === week} className={'chip' + (n === week ? ' on' : '')} onClick={() => setWeek(n)}>
-              S{n}{workouts.some(w => w.week === n) ? '' : ' (vacía)'}
+            <button key={n} role="tab" aria-selected={n === week} title={workouts.some(w => w.week === n) ? undefined : 'Semana vacía'}
+              className={'chip' + (n === week ? ' on' : '') + (workouts.some(w => w.week === n) ? '' : ' dashed')} onClick={() => setWeek(n)}>
+              S{n}
             </button>
           ))}
-          <button className="chip" aria-label="Agregar semana" onClick={() => run(db.from('programs').update({ weeks: program.weeks + 1 }).eq('id', program.id))}><Icon n="plus" /></button>
+          <button className="chip dashed" aria-label="Agregar semana" title="Agregar semana" onClick={() => run(db.from('programs').update({ weeks: program.weeks + 1 }).eq('id', program.id))}><Icon n="plus" /></button>
         </div>
         <div className="row">
           <span className="muted" style={{ fontSize: 13 }}>Copiar semana {week} a</span>
@@ -82,7 +83,7 @@ export function ProgramEditor({ programId, org }: { programId: string; org: Org 
       <button className="btn outline" style={{ justifySelf: 'start' }} disabled={thisWeek.some(w => w.day === 7)}
         onClick={() => run(db.from('workouts').insert({ program_id: program.id, week, day: nextDay, position: thisWeek.length, name: `Día ${nextDay}` }))}>
         <Icon n="plus" />Agregar entrenamiento</button>
-    </>
+    </div>
   );
 }
 
@@ -103,9 +104,9 @@ function WorkoutCard({ w, programId, org, run }: { w: Workout; programId: string
             onBlur={e => e.target.value.trim() && e.target.value !== w.name && run(db.from('workouts').update({ name: e.target.value.trim() }).eq('id', w.id))} />
         </div>
         {del
-          ? <span className="row"><button className="btn danger sm" onClick={() => run(db.from('workouts').delete().eq('id', w.id))}>Eliminar</button>
-              <button className="btn sm ghost" onClick={() => setDel(false)}>Cancelar</button></span>
-          : <button className="btn sm ghost" aria-label="Eliminar entrenamiento" onClick={() => setDel(true)}><Icon n="trash" /></button>}
+          ? <span className="actions"><button className="btn sm ghost" onClick={() => setDel(false)}>Cancelar</button>
+              <button className="btn danger sm" onClick={() => run(db.from('workouts').delete().eq('id', w.id))}>Eliminar entrenamiento</button></span>
+          : <button className="btn sm ghost icon" aria-label="Eliminar entrenamiento" title="Eliminar entrenamiento" onClick={() => setDel(true)}><Icon n="trash" /></button>}
       </div>
       {blocks.map(b => <BlockView key={b.id} b={b} org={org} programId={programId} run={run} />)}
       <div className="row">
@@ -137,14 +138,14 @@ function BlockView({ b, org, programId, run }: { b: Block; org: Org; programId: 
             <input className="field num" style={{ width: 60, height: 30 }} defaultValue={b.rounds ?? ''} inputMode="numeric"
               aria-label="Rondas" onBlur={e => upd({ rounds: intOrNull(e.target.value) || null })} /></label>}
         </div>
-        <button className="btn sm ghost" aria-label="Eliminar bloque" onClick={() => run(db.from('blocks').delete().eq('id', b.id))}><Icon n="x" /></button>
+        <button className="btn sm ghost icon" aria-label="Eliminar bloque" title="Eliminar bloque" onClick={() => run(db.from('blocks').delete().eq('id', b.id))}><Icon n="trash" /></button>
       </div>
       {b.type === 'note'
         ? <textarea className="field" defaultValue={b.notes ?? ''} placeholder="Indicaciones para el atleta" aria-label="Nota"
             onBlur={e => e.target.value !== (b.notes ?? '') && upd({ notes: e.target.value.trim() || null })} />
         : <>
             {items.map(it => <ItemView key={it.id} it={it} run={run} />)}
-            <button className="btn sm ghost" style={{ justifySelf: 'start' }} onClick={() => setPicking(true)}><Icon n="plus" />Ejercicio</button>
+            <button className="btn sm outline" style={{ justifySelf: 'start' }} onClick={() => setPicking(true)}><Icon n="plus" />Ejercicio</button>
           </>}
       {picking && <LibraryPicker org={org} onClose={() => setPicking(false)} onPick={exId => {
         setPicking(false);
@@ -163,7 +164,7 @@ function ItemView({ it, run }: { it: Item; run: Run }) {
     <div className="pitem">
       <div className="spread">
         <b>{it.exercises?.name ?? 'Ejercicio'}</b>
-        <button className="btn sm ghost" aria-label="Quitar ejercicio" onClick={() => run(db.from('block_items').delete().eq('id', it.id))}><Icon n="x" /></button>
+        <button className="btn sm ghost icon" aria-label="Quitar ejercicio" title="Quitar ejercicio" onClick={() => run(db.from('block_items').delete().eq('id', it.id))}><Icon n="x" /></button>
       </div>
       <div className="ptbl" style={{ gridTemplateColumns: cols }}>
         <span className="muted">#</span>
@@ -182,8 +183,8 @@ function ItemView({ it, run }: { it: Item; run: Run }) {
         ])}
       </div>
       <div className="row">
-        <button className="btn sm ghost" onClick={() => save([...sets, { ...sets[sets.length - 1] }])}><Icon n="plus" />Serie</button>
-        {sets.length > 1 && <button className="btn sm ghost" aria-label="Quitar última serie" onClick={() => save(sets.slice(0, -1))}><Icon n="minus" /></button>}
+        <button className="btn sm outline" onClick={() => save([...sets, { ...sets[sets.length - 1] }])}><Icon n="plus" />Serie</button>
+        {sets.length > 1 && <button className="btn sm outline icon" aria-label="Quitar última serie" title="Quitar última serie" onClick={() => save(sets.slice(0, -1))}><Icon n="minus" /></button>}
       </div>
     </div>
   );

@@ -73,7 +73,7 @@ function NewProgram({ org, onClose }: { org: Org; onClose: () => void }) {
           <label className="lbl" style={{ width: 110 }}>Semanas<input className="field num" inputMode="numeric" value={weeks} onChange={e => setWeeks(e.target.value)} /></label>
         </div>
         {err && <p className="err">{err}</p>}
-        <button className="btn pri" disabled={!name.trim()}>Crear</button>
+        <div className="actions"><button className="btn pri" disabled={!name.trim()}>Crear programa</button></div>
       </form>
     </Sheet>
   );

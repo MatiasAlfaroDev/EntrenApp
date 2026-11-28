@@ -39,7 +39,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   return (
     <div className="sheet" onClick={e => e.target === e.currentTarget && onClose()}>
       <div className="sheet-in" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="sheet-h"><h2>{title}</h2><button className="btn sm ghost" onClick={onClose} aria-label="Cerrar"><Icon n="x" /></button></div>
+        <div className="sheet-h"><h2>{title}</h2><button className="btn sm ghost icon" onClick={onClose} aria-label="Cerrar" title="Cerrar"><Icon n="x" /></button></div>
         {children}
       </div>
     </div>

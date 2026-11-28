@@ -127,7 +127,7 @@ function Logger({ uid, draft, setDraft, onDone }: { uid: string; draft: Draft; s
         ? <div className="row"><span className="muted">¿Descartar la sesión y sus series?</span>
             <button className="btn danger sm" onClick={() => { write('delete', 'sessions', { id: draft.id }); setDraft(null); }}>Descartar</button>
             <button className="btn sm" onClick={() => setConfirmDiscard(false)}>Seguir</button></div>
-        : <button className="btn ghost" onClick={() => setConfirmDiscard(true)}>Descartar sesión</button>}
+        : <button className="btn ghost danger" onClick={() => setConfirmDiscard(true)}>Descartar sesión</button>}
 
       {rest && <RestBar rest={rest} onChange={setRest} />}
       {picking && <Picker uid={uid} onClose={() => setPicking(false)} onPick={id => {
@@ -174,14 +174,14 @@ function ExerciseBlock({ item, sessionId, onSet, onAdd, onRemoveSet, onRemove }:
     <section className="ex">
       <header className="spread">
         <h3>{ex.name}</h3>
-        <button className="btn sm ghost" aria-label={`Opciones de ${ex.name}`} onClick={() => setMenu(true)}><Icon n="dots-three" /></button>
+        <button className="btn sm ghost icon" aria-label={`Opciones de ${ex.name}`} title="Opciones" onClick={() => setMenu(true)}><Icon n="dots-three" /></button>
       </header>
       <LoadLine metrics={ex.metrics} barbell={!!ex.equipment?.includes('barra')} item={item} />
       {item.interval && <button className="btn outline" onClick={() => setRunning(true)}><Icon n="timer" />Iniciar intervalos</button>}
       {running && item.interval && <IntervalRunner name={ex.name} rounds={item.interval.rounds} rest={item.interval.rest_s}
         work={parseDuration(item.targets?.[0]?.duration ?? '') ?? 60} onClose={() => setRunning(false)} />}
       <div className="sets" style={{ gridTemplateColumns: cols }}>
-        <div className="sh"><span>Serie</span><span>Anterior</span>{metrics.map(m => <span key={m}>{METRIC_LABEL[m].label}</span>)}<span /></div>
+        <div className="sh"><span aria-label="Serie">#</span><span>Anterior</span>{metrics.map(m => <span key={m}>{METRIC_LABEL[m].label}</span>)}<span /></div>
         {item.sets.map((s, i) => (
           <div key={s.id} className={'srow' + (s.done ? ' ok' : '')}>
             <span className="sn">{i + 1}</span>
@@ -198,7 +198,7 @@ function ExerciseBlock({ item, sessionId, onSet, onAdd, onRemoveSet, onRemove }:
       </div>
       <div className="row">
         <button className="btn sm" onClick={onAdd}><Icon n="plus" />Serie</button>
-        {item.sets.length > 1 && <button className="btn sm" onClick={onRemoveSet} aria-label="Quitar última serie"><Icon n="minus" /></button>}
+        {item.sets.length > 1 && <button className="btn sm icon" onClick={onRemoveSet} aria-label="Quitar última serie" title="Quitar última serie"><Icon n="minus" /></button>}
       </div>
       {menu && <Sheet title={ex.name} onClose={() => setMenu(false)}>
         {ex.video_url && <a className="btn" href={ex.video_url} target="_blank" rel="noreferrer"><Icon n="play-circle" />Ver video</a>}
