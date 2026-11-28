@@ -64,3 +64,41 @@ export function newRecords(history: LoggedSet[], fresh: LoggedSet[]): Map<string
   }
   return out;
 }
+
+// ── Progress over time: one point per day for the measure that matters for this exercise ──
+
+export type DatedSet = LoggedSet & { day: string /* YYYY-MM-DD */ };
+export type Progress = {
+  kind: 'e1rm' | 'fastest' | 'max_height' | 'longest' | 'max_reps';
+  distance_m?: number;
+  points: { day: string; value: number; set_id: string }[];
+};
+
+export function progressPoints(sets: DatedSet[]): Progress | null {
+  const done = sets.filter(counts);
+  const pick = (kind: Progress['kind'], value: (s: DatedSet) => number | null, lower = false, distance_m?: number): Progress => {
+    const best = new Map<string, { value: number; set_id: string }>();
+    for (const s of done) {
+      const v = value(s);
+      if (v == null || !(v > 0)) continue;
+      const cur = best.get(s.day);
+      if (!cur || (lower ? v < cur.value : v > cur.value)) best.set(s.day, { value: v, set_id: s.id });
+    }
+    const points = [...best].map(([day, b]) => ({ day, ...b })).sort((a, b) => a.day.localeCompare(b.day));
+    return { kind, ...(distance_m ? { distance_m } : {}), points };
+  };
+
+  if (done.some(s => (s.load_kg ?? 0) > 0 && (s.reps ?? 0) > 0))
+    return pick('e1rm', s => (s.load_kg && s.reps ? e1rm({ load: s.load_kg, reps: s.reps, rir: s.rir, rpe: s.rpe }) : null));
+  const timed = done.filter(s => (s.distance_m ?? 0) > 0 && (s.duration_s ?? 0) > 0);
+  if (timed.length) {
+    const freq = new Map<number, number>();
+    for (const s of timed) freq.set(s.distance_m!, (freq.get(s.distance_m!) ?? 0) + 1);
+    const d = [...freq].sort((a, b) => b[1] - a[1])[0]![0];
+    return pick('fastest', s => (s.distance_m === d ? s.duration_s ?? null : null), true, d);
+  }
+  if (done.some(s => (s.height_cm ?? 0) > 0)) return pick('max_height', s => s.height_cm ?? null);
+  if (done.some(s => (s.duration_s ?? 0) > 0)) return pick('longest', s => s.duration_s ?? null);
+  if (done.some(s => (s.reps ?? 0) > 0)) return pick('max_reps', s => s.reps ?? null);
+  return null;
+}

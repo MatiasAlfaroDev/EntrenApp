@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { AuthScreen, Icon, useSession } from '@entrenapp/ui/kit';
+import { ProgressView } from '@entrenapp/ui/progress';
 import { JoinPrompt } from './Coach';
 import { db } from './db';
 import { History } from './History';
@@ -31,7 +32,7 @@ function Shell({ session }: { session: Session }) {
         {tab === 'hoy' ? <Today uid={session.user.id} onDone={() => setTab('hist')} />
           : tab === 'hist' ? <History uid={session.user.id} />
           : tab === 'ajustes' ? <Settings session={session} />
-          : <div className="empty"><Icon n="chart-line-up" /><p>Próximamente</p></div>}
+          : <><h1>Progreso</h1><ProgressView db={db} athleteId={session.user.id} /></>}
       </div></main>
       <nav className="tabs" aria-label="Secciones"><div className="in">
         {TABS.map(([k, label, icon]) => (

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { errText, Icon, Skeleton } from '@entrenapp/ui/kit';
-import { SESSION_SELECT, SessionCard, type SessionData } from '@entrenapp/ui/session';
+import { prLabels, SESSION_SELECT, SessionCard, type SessionData } from '@entrenapp/ui/session';
+import { ProgressView } from '@entrenapp/ui/progress';
 import { db } from './db';
 import { AssignPanel } from './Assign';
 import { useLibrary } from './Exercises';
@@ -12,6 +13,7 @@ export function AthletePage({ athleteId, uid, org }: { athleteId: string; uid: s
   const [name, setName] = useState('');
   const [sessions, setSessions] = useState<SessionData[] | null>(null);
   const [live, setLive] = useState(false), [err, setErr] = useState('');
+  const prs = prLabels(sessions ?? []);
 
   const load = useCallback(() => {
     db.from('sessions').select(SESSION_SELECT).eq('athlete_id', athleteId).in('status', ['done', 'in_progress'])
@@ -46,8 +48,9 @@ export function AthletePage({ athleteId, uid, org }: { athleteId: string; uid: s
       {sessions && !sessions.length && <div className="empty card"><Icon n="barbell" /><p>Todavía no registró sesiones.</p></div>}
       <div className="two">
       <div className="stack">
+        <ProgressView db={db} athleteId={athleteId} />
         {sessions?.map(s => (
-          <SessionCard key={s.id} s={s} me={uid} onComment={async body => {
+          <SessionCard key={s.id} s={s} me={uid} badge={x => prs.get(x.id) ?? null} onComment={async body => {
             await db.from('comments').insert({ athlete_id: athleteId, session_id: s.id, body });
             load();
           }} />

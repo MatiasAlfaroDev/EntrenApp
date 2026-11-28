@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   acwr, e1rm, fmtDistance, fmtSet, fmtDuration, newRecords, parseDuration, parseNum, platesFor,
-  fmtTarget, intervalPhase, parseTarget, programDay, repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
+  fmtTarget, intervalPhase, parseTarget, programDay, progressPoints, repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
 } from './index';
 
 describe('strength (ported from index.html)', () => {
@@ -179,6 +179,29 @@ describe('records', () => {
     const r = newRecords(hist, [set('a', { distance_m: 400, duration_s: 78 }), set('b', { distance_m: 1000, duration_s: 240 })]);
     expect(r.get('a')).toEqual(['fastest']);
     expect(r.has('b')).toBe(false);
+  });
+});
+
+describe('progress', () => {
+  const s = (id: string, day: string, o: Partial<LoggedSet>) => ({ id, exercise_id: 'e', completed_at: day + 'T10:00:00Z', day, ...o });
+  it('lifts chart the best e1RM of each day, oldest first', () => {
+    const p = progressPoints([
+      s('b', '2026-11-03', { load_kg: 100, reps: 5 }), s('a', '2026-11-01', { load_kg: 100, reps: 3 }),
+      s('c', '2026-11-03', { load_kg: 90, reps: 5 }), s('w', '2026-11-03', { load_kg: 120, reps: 5, kind: 'warmup' }),
+    ])!;
+    expect(p.kind).toBe('e1rm');
+    expect(p.points.map(x => [x.day, Math.round(x.value * 10) / 10])).toEqual([['2026-11-01', 112], ['2026-11-03', 118]]);
+  });
+  it('runs chart the fastest time on the distance done most often', () => {
+    const p = progressPoints([
+      s('a', '2026-11-01', { distance_m: 400, duration_s: 82 }), s('b', '2026-11-01', { distance_m: 400, duration_s: 80 }),
+      s('c', '2026-11-05', { distance_m: 400, duration_s: 78 }), s('d', '2026-11-05', { distance_m: 1000, duration_s: 230 }),
+    ])!;
+    expect(p).toMatchObject({ kind: 'fastest', distance_m: 400 });
+    expect(p.points.map(x => x.value)).toEqual([80, 78]);
+  });
+  it('is null with nothing completed', () => {
+    expect(progressPoints([s('a', '2026-11-01', { load_kg: 100, reps: 5, completed_at: null })])).toBeNull();
   });
 });
 

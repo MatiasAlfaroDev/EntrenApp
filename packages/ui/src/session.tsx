@@ -1,10 +1,10 @@
 // A finished or in-progress session with its sets and comment thread. Used by both apps.
 
 import { useState } from 'react';
-import { fmtSet, type SetValues } from '@entrenapp/core';
+import { fmtSet, newRecords, type LoggedSet, type RecordKind, type SetValues } from '@entrenapp/core';
 import { Icon } from './kit';
 
-export type SessionSet = SetValues & { id: string; exercise_id: string; set_no: number; completed_at: string | null; exercises?: { name: string } | null };
+export type SessionSet = SetValues & { id: string; exercise_id: string; set_no: number; kind?: string; completed_at: string | null; exercises?: { name: string } | null };
 export type SessionComment = { id: string; body: string; created_at: string; author_id: string; author?: { full_name: string | null } | null };
 export type SessionData = {
   id: string; name: string; started_at: string | null; duration_s: number | null; status: string;
@@ -14,8 +14,31 @@ export type SessionData = {
 /** Columns to select for a SessionData, nested under sessions */
 export const SESSION_SELECT =
   'id,name,started_at,duration_s,status,' +
-  'set_logs(id,exercise_id,set_no,load_kg,reps,rir,rpe,duration_s,distance_m,speed_ms,heart_rate_avg,height_cm,calories,rounds,side,extra,completed_at,exercises(name)),' +
+  'set_logs(id,exercise_id,set_no,kind,load_kg,reps,rir,rpe,duration_s,distance_m,speed_ms,heart_rate_avg,height_cm,calories,rounds,side,extra,completed_at,exercises(name)),' +
   'comments(id,body,created_at,author_id,author:profiles(full_name))';
+
+const PR_LABEL: [RecordKind, string][] = [
+  ['e1rm', 'Récord 1RM'], ['max_load', 'Récord de peso'], ['fastest', 'Récord de tiempo'],
+  ['max_height', 'Récord de altura'], ['longest', 'Récord de duración'], ['max_reps', 'Récord de reps'],
+];
+
+/** Sets that beat everything before them among these sessions, with the label to show */
+export function prLabels(sessions: SessionData[]): Map<string, string> {
+  const out = new Map<string, string>(), seen = new Map<string, LoggedSet[]>();
+  for (const s of [...sessions].sort((a, b) => (a.started_at ?? '').localeCompare(b.started_at ?? ''))) {
+    const byEx = new Map<string, LoggedSet[]>();
+    for (const x of s.set_logs) byEx.set(x.exercise_id, [...(byEx.get(x.exercise_id) ?? []), x as LoggedSet]);
+    for (const [ex, fresh] of byEx) {
+      const hist = seen.get(ex) ?? [];
+      for (const [id, kinds] of newRecords(hist, fresh.sort((a, b) => (a as SessionSet).set_no - (b as SessionSet).set_no))) {
+        const label = PR_LABEL.find(([k]) => kinds.includes(k))?.[1];
+        if (label) out.set(id, label);
+      }
+      seen.set(ex, [...hist, ...fresh]);
+    }
+  }
+  return out;
+}
 
 const dLong = (t: string) => new Date(t).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
 const hm = (t: string) => new Date(t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { fmtDuration, fmtNum, fmtSet, METRIC_LABEL, parseDuration, parseNum, platesFor, warmups, type Metric, type SetValues } from '@entrenapp/core';
+import { fmtDuration, fmtNum, fmtSet, METRIC_LABEL, newRecords, parseDuration, parseNum, platesFor, warmups, type LoggedSet, type Metric, type SetValues } from '@entrenapp/core';
 import { Icon, Sheet } from '@entrenapp/ui/kit';
 import { db } from './db';
 import { cachedPlan, loadToday, summary, type Planned } from './plan';
@@ -143,11 +143,15 @@ function ExerciseBlock({ item, sessionId, onSet, onAdd, onRemoveSet, onRemove }:
   onSet: (i: number, s: DraftSet) => void; onAdd: () => void; onRemoveSet: () => void; onRemove: () => void;
 }) {
   const ex = exerciseById(item.exercise_id);
-  const prev = usePrevious(item.exercise_id, sessionId);
+  const { prev, hist } = useExerciseHistory(item.exercise_id, sessionId);
   const [menu, setMenu] = useState(false), [running, setRunning] = useState(false);
   if (!ex) return <p className="info">Ejercicio no disponible.</p>;
   const metrics = ex.metrics;
   const cols = `28px minmax(0,1.1fr) repeat(${metrics.length},minmax(0,1fr)) 44px`;
+  // Sets done now that beat this exercise's history get a trophy instead of the check
+  const prs = newRecords(hist, item.sets.filter(x => x.done).map(x => ({
+    id: x.id, exercise_id: item.exercise_id, completed_at: x.at ?? null, ...setColumns(metrics, x.v),
+  }) as LoggedSet));
 
   function toggle(i: number, s: DraftSet) {
     const p = prev[i] ?? prev[prev.length - 1];
@@ -188,7 +192,7 @@ function ExerciseBlock({ item, sessionId, onSet, onAdd, onRemoveSet, onRemove }:
                   inputMode={m === 'custom' ? 'text' : m === 'duration' ? 'text' : 'decimal'} enterKeyHint="next"
                   aria-label={`${METRIC_LABEL[m].label} serie ${i + 1}`}
                   onChange={e => onSet(i, { ...s, v: { ...s.v, [m]: e.target.value } })} />)}
-            <button className="ck" aria-pressed={s.done} aria-label={`Marcar serie ${i + 1}`} onClick={() => toggle(i, s)}><Icon n="check" /></button>
+            <button className="ck" aria-pressed={s.done} aria-label={`Marcar serie ${i + 1}`} onClick={() => toggle(i, s)}>{prs.has(s.id) ? <Icon n="trophy" fill label="Récord" /> : <Icon n="check" />}</button>
           </div>
         ))}
       </div>
@@ -231,20 +235,23 @@ function toInput(m: Metric, s: SetValues): string {
   return v == null ? '' : typeof v === 'number' ? fmtNum(v) : String(v);
 }
 
-/** Sets of the last other session that logged this exercise, by set number */
-function usePrevious(exerciseId: string, sessionId: string) {
-  const [prev, setPrev] = useState<SetValues[]>([]);
+/** This exercise's past sets (for records) and the last other session's sets by number (for "Anterior") */
+function useExerciseHistory(exerciseId: string, sessionId: string) {
+  const [h, setH] = useState<{ prev: SetValues[]; hist: LoggedSet[] }>({ prev: [], hist: [] });
   useEffect(() => {
-    db.from('set_logs').select('session_id,set_no,load_kg,reps,rir,rpe,duration_s,distance_m,speed_ms,heart_rate_avg,height_cm,calories,rounds,side,extra')
+    db.from('set_logs').select('id,exercise_id,session_id,set_no,kind,completed_at,load_kg,reps,rir,rpe,duration_s,distance_m,speed_ms,heart_rate_avg,height_cm,calories,rounds,side,extra')
       .eq('exercise_id', exerciseId).neq('session_id', sessionId).not('completed_at', 'is', null)
-      .order('completed_at', { ascending: false }).limit(30)
+      .order('completed_at', { ascending: false }).limit(500)
       .then(({ data }) => {
         if (!data?.length) return;
         const last = data[0]!.session_id;
-        setPrev(data.filter(r => r.session_id === last).sort((a, b) => a.set_no - b.set_no) as SetValues[]);
+        setH({
+          prev: data.filter(r => r.session_id === last).sort((a, b) => a.set_no - b.set_no) as SetValues[],
+          hist: data as LoggedSet[],
+        });
       });
   }, [exerciseId, sessionId]);
-  return prev;
+  return h;
 }
 
 /** Reloads whenever no session is in progress, so a finished workout shows as done */
