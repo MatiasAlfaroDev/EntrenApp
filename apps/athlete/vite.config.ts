@@ -18,7 +18,9 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,woff2,png}'], navigateFallback: 'index.html' },
+      workbox: { globPatterns: ['**/*.{js,css,html,woff2,png}'], navigateFallback: 'index.html',
+        // the coach console and the old app live under this SW's scope; let their pages load from the network
+        navigateFallbackDenylist: [/\/(coach|anterior)(\/|$)/] },
     }),
   ],
 });
