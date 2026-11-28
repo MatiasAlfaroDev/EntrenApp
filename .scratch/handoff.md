@@ -3,8 +3,9 @@
 Branch `platform-phase0`. Plan in `docs/PLAN.md`; tickets in `.scratch/platform-mvp/issues/` (tracker rules in `docs/agents/issue-tracker.md`). Work the frontier: lowest-numbered ticket whose blockers are all `done`.
 
 ## State (2026-11-28)
-- Done: 01-08. Remaining: 09 assign + today, 10 timers/plates/warm-ups, 11 PRs + charts, 12 starter templates, 13 migrate the old `entreno` blob.
-- Phases 2-3 are listed in `.scratch/platform-mvp/backlog.md`, not ticketed.
+- MVP tickets 01-13 all done (Phase 0 + Phase 1 of PLAN.md). Checks: 48 vitest, 32 pgTAP, typecheck, both builds green.
+- Next: deploy (hosted Supabase needs the platform migrations; the PWA and console need hosting, and `ATHLETE_URL` in apps/coach/src/db.ts), then slice `.scratch/platform-mvp/backlog.md` (phases 2-3) with /to-tickets.
+- Open items noted in tickets: phone-width check of the progress chart (11); AMRAP autoregulation not modelled (12).
 
 ## Run it
 - Docker Desktop up, then `npm run db:start` (first run pulls images), `npm run db:reset` for seed data.

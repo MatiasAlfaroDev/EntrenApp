@@ -8,3 +8,4 @@ export * from './db';
 export * from './outbox';
 export * from './schedule';
 export * from './templates';
+export * from './importer';

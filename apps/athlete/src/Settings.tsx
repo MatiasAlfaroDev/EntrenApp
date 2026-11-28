@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { errText } from '@entrenapp/ui/kit';
 import { CoachSection } from './Coach';
+import { ImportOld } from './Import';
 import { useExercises } from './data';
 import { db } from './db';
 import { TestsPanel } from '@entrenapp/ui/tests';
@@ -36,6 +37,7 @@ export function Settings({ session }: { session: Session }) {
       </form>
       <TestsPanel db={db} athleteId={uid} exercises={exercises.filter(e => e.metrics.includes('load'))} />
       <CoachSection uid={uid} />
+      <ImportOld uid={uid} />
       <button className="btn danger" onClick={() => db.auth.signOut()}>Cerrar sesión</button>
     </>
   );

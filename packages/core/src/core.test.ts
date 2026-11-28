@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   acwr, e1rm, fmtDistance, fmtSet, fmtDuration, newRecords, parseDuration, parseNum, platesFor,
-  fmtTarget, intervalPhase, parseTarget, powerliftingTemplate, programDay, progressPoints, runningTemplate, repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
+  fmtTarget, fromEntreno, intervalPhase, parseTarget, powerliftingTemplate, programDay, progressPoints, runningTemplate, repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
 } from './index';
 
 describe('strength (ported from index.html)', () => {
@@ -235,6 +235,44 @@ describe('starter templates', () => {
     expect(block).toMatchObject({ type: 'interval', rounds: 6 });
     expect(resolveSet(block.items![0]!.sets[0]!, 'x', [{ kind: '5k', exercise_id: null, value: 1200, tested_on: '2026-11-01' }]))
       .toEqual({ distance: 400, duration: 96 });
+  });
+});
+
+describe('importing the old app', () => {
+  const blob = {
+    tm: { S: 150, B: 115, D: 170, O: 70 }, start: '2026-11-16',
+    bw: [{ d: '2026-11-20', kg: 82.4 }],
+    log: {
+      '1-1': { started: Date.parse('2026-11-16T18:00:00Z'), done: Date.parse('2026-11-16T19:10:00Z'), ex: {
+        'main-S': { sets: [{ kg: 100, reps: 6, rir: '', ok: true }, { kg: '100', reps: '7', ok: true }, { kg: 100, reps: 6, ok: false }], note: 'Pesado' },
+        rdl: { sets: [{ kg: 80, reps: 12, rir: 4, ok: true }] },
+        'plancha-copenhagen': { sets: [{ reps: 30, ok: true }] },
+        'cosa-rara': { sets: [{ kg: 10, reps: 10, ok: true }] },
+      } },
+      '1-2': { ex: { 'main-B': { sets: [{ kg: 80, reps: 6 }] } } },             // nothing completed: no session
+    },
+  };
+  const r = fromEntreno(blob, 'u1');
+
+  it('one session per day with completed sets, dated when it was trained', () => {
+    expect(r.sessions).toHaveLength(1);
+    expect(r.sessions[0]).toMatchObject({ name: 'Semana 1, Sentadilla', status: 'done', duration_s: 4200, started_at: '2026-11-16T18:00:00.000Z' });
+  });
+  it('only completed sets, with numbers parsed and the exercise named', () => {
+    expect(r.sets.map(s => [s.exercise, s.load_kg, s.reps, s.rir, s.duration_s])).toEqual([
+      ['Sentadilla trasera', 100, 6, null, null], ['Sentadilla trasera', 100, 7, null, null],
+      ['RDL', 80, 12, 4, null], ['Plancha Copenhagen', null, null, null, 30], ['Cosa rara', 10, 10, null, null],
+    ]);
+  });
+  it('keeps training maxes and bodyweight', () => {
+    expect(r.tests).toContainEqual({ id: expect.any(String), exercise: 'Sentadilla trasera', kind: 'tm', value: 150, tested_on: '2026-11-16' });
+    expect(r.bodyweight).toEqual([{ id: expect.any(String), value: 82.4, measured_on: '2026-11-20' }]);
+  });
+  it('gives the same ids every run, so importing twice does not duplicate', () => {
+    const again = fromEntreno(blob, 'u1');
+    expect(again.sets.map(s => s.id)).toEqual(r.sets.map(s => s.id));
+    expect(r.sessions[0]!.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(fromEntreno(blob, 'u2').sessions[0]!.id).not.toBe(r.sessions[0]!.id);
   });
 });
 
