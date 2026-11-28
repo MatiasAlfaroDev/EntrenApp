@@ -1,7 +1,7 @@
 // Prescriptions are what a coach writes into block_items.sets. Every metric target is fixed, a
 // range, or relative to the athlete's own test results, so one template fits every athlete.
 
-import type { Metric } from './metrics';
+import { fmtNum, parseDuration, parseNum, type Metric } from './metrics';
 import { roundTo } from './strength';
 
 export type TestKind = '1rm' | 'tm' | '5k' | 'mas' | 'max_hr' | 'vo2max' | 'yoyo' | 'custom';
@@ -71,4 +71,38 @@ export function resolveSet(p: SetPrescription, exerciseId: string, tests: TestRe
     out[k] = resolveTarget(t, { metric: k, exerciseId, tests, last: last[k] ?? null });
   }
   return out;
+}
+
+// ── What a coach types ↔ Target ──
+// "100", "82,5", "75%", "72,5% tm", "+2,5", "8-10", "AMRAP", "1:25", "95% 5k", "110%" (MAS), "85%" (max HR)
+
+/** Test a bare "%" refers to, per metric */
+const DEFAULT_OF: Partial<Record<Metric, TestKind>> = { duration: '5k', speed: 'mas', heart_rate: 'max_hr' };
+const OF_ALIAS: Record<string, TestKind> = {
+  '1rm': '1rm', rm: '1rm', tm: 'tm', '5k': '5k', '5km': '5k', mas: 'mas', vam: 'mas', fc: 'max_hr', fcmax: 'max_hr', hr: 'max_hr',
+};
+const OF_LABEL: Partial<Record<TestKind, string>> = { tm: 'tm', '5k': '5k', mas: 'mas', max_hr: 'fc', vo2max: 'vo2max', yoyo: 'yoyo' };
+export function parseTarget(m: Metric, raw: string): Target | undefined {
+  const s = raw.trim();
+  if (!s) return undefined;
+  let x: RegExpMatchArray | null;
+  if ((x = s.match(/^\+\s*(\d+(?:[.,]\d+)?)$/))) return { delta: parseNum(x[1])!, from: 'last' };
+  if ((x = s.match(/^(\d+(?:[.,]\d+)?)\s*%\s*([a-z0-9]+)?$/i))) {
+    const of = (x[2] && OF_ALIAS[x[2].toLowerCase()]) || DEFAULT_OF[m] || '1rm';
+    return { pct: Math.round(parseNum(x[1])! * 100) / 10000, of };
+  }
+  if ((x = s.match(/^(\d+(?:[.,]\d+)?)\s*-\s*(\d+(?:[.,]\d+)?)$/))) return { min: parseNum(x[1])!, max: parseNum(x[2])! };
+  if (m === 'duration' && /^[\d:.,]+$/.test(s)) return parseDuration(s) ?? s;
+  if (/^\d+(?:[.,]\d+)?$/.test(s)) return parseNum(s)!;
+  return s;
+}
+
+export function fmtTarget(m: Metric, t: Target | undefined): string {
+  if (t == null) return '';
+  if (typeof t === 'string') return t;
+  if (typeof t === 'number') return m === 'duration' ? `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, '0')}` : fmtNum(t);
+  if ('min' in t) return `${fmtNum(t.min)}-${fmtNum(t.max)}`;
+  if ('delta' in t) return (t.delta >= 0 ? '+' : '') + fmtNum(t.delta);
+  const label = t.of === '1rm' ? '' : ' ' + (OF_LABEL[t.of] ?? t.of);
+  return `${fmtNum(t.pct * 100, 1)}%${label}`;
 }

@@ -137,3 +137,5 @@ button.item:hover{background:var(--surface-2)}
 }
 @keyframes fade{from{opacity:0}}
 @keyframes up{from{transform:translateY(16px);opacity:0}}
+.title-in{flex:1;min-width:0;border:0;background:none;color:var(--fg);font:650 22px var(--sans);letter-spacing:-.02em;padding:4px 0;border-radius:var(--r-md)}
+.title-in:focus{outline:none;box-shadow:0 2px 0 var(--accent-ink)}

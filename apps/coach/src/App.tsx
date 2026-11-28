@@ -4,6 +4,8 @@ import { AuthScreen, Icon, useSession } from '@entrenapp/ui/kit';
 import { db, useRoute } from './db';
 import { AthletePage } from './AthletePage';
 import { Exercises } from './Exercises';
+import { ProgramEditor } from './ProgramEditor';
+import { Programs } from './Programs';
 import { Roster } from './Roster';
 
 export type Org = { id: string; name: string; role: string };
@@ -57,6 +59,8 @@ function Shell({ org, session }: { org: Org; session: Session }) {
         {section === 'atletas' && id ? <AthletePage athleteId={id} uid={session.user.id} />
           : section === 'atletas' ? <Roster org={org} uid={session.user.id} />
           : section === 'ejercicios' ? <Exercises org={org} />
+          : section === 'programas' && id ? <ProgramEditor key={id} programId={id} org={org} />
+          : section === 'programas' ? <Programs org={org} />
           : <div className="empty"><Icon n="hammer" /><p>Próximamente</p></div>}
       </main>
     </div>

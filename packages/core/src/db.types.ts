@@ -510,6 +510,9 @@ isOneToOne: false
                            },
 "assign_program":
 { Args: { "p_athlete": string,"p_source": string,"p_start": string }; Returns: string
+                           },
+"copy_week":
+{ Args: { "p_from": number,"p_program": string,"p_to": number }; Returns: number
                            }
           }
           Enums: {

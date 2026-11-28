@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   acwr, e1rm, fmtDistance, fmtSet, fmtDuration, newRecords, parseDuration, parseNum, platesFor,
-  repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
+  fmtTarget, parseTarget, repCoef, resolveSet, resolveTarget, suggestLoad, targetReps, warmups, type LoggedSet, type TestResult,
 } from './index';
 
 describe('strength (ported from index.html)', () => {
@@ -95,6 +95,39 @@ describe('prescriptions', () => {
   it('turns % MAS into a speed', () => {
     expect(resolveSet({ duration: 15, speed: { pct: 1.1, of: 'mas' } }, 'mas1515', tests))
       .toEqual({ duration: 15, speed: 4.95 });
+  });
+});
+
+describe('typing prescriptions', () => {
+  it('reads loads as kg, % of 1RM or TM, or a delta over last time', () => {
+    expect(parseTarget('load', '100')).toBe(100);
+    expect(parseTarget('load', '82,5')).toBe(82.5);
+    expect(parseTarget('load', '75%')).toEqual({ pct: 0.75, of: '1rm' });
+    expect(parseTarget('load', '72,5 % tm')).toEqual({ pct: 0.725, of: 'tm' });
+    expect(parseTarget('load', '+2,5')).toEqual({ delta: 2.5, from: 'last' });
+    expect(parseTarget('load', '')).toBeUndefined();
+  });
+  it('reads ranges and free text', () => {
+    expect(parseTarget('reps', '8-10')).toEqual({ min: 8, max: 10 });
+    expect(parseTarget('reps', '5')).toBe(5);
+    expect(parseTarget('reps', 'AMRAP')).toBe('AMRAP');
+    expect(parseTarget('heart_rate', '150-160')).toEqual({ min: 150, max: 160 });
+  });
+  it('reads times and % of the right test for each metric', () => {
+    expect(parseTarget('duration', '1:25')).toBe(85);
+    expect(parseTarget('duration', '95% 5k')).toEqual({ pct: 0.95, of: '5k' });
+    expect(parseTarget('speed', '110%')).toEqual({ pct: 1.1, of: 'mas' });
+    expect(parseTarget('heart_rate', '85%')).toEqual({ pct: 0.85, of: 'max_hr' });
+  });
+  it('writes targets back the way a coach types them', () => {
+    expect(fmtTarget('load', { pct: 0.75, of: '1rm' })).toBe('75%');
+    expect(fmtTarget('load', { pct: 0.725, of: 'tm' })).toBe('72,5% tm');
+    expect(fmtTarget('load', { delta: 2.5, from: 'last' })).toBe('+2,5');
+    expect(fmtTarget('reps', { min: 8, max: 10 })).toBe('8-10');
+    expect(fmtTarget('duration', 85)).toBe('1:25');
+    expect(fmtTarget('duration', { pct: 0.95, of: '5k' })).toBe('95% 5k');
+    expect(fmtTarget('reps', 'AMRAP')).toBe('AMRAP');
+    expect(fmtTarget('load', undefined)).toBe('');
   });
 });
 
