@@ -4,3 +4,4 @@ export * from './prescription';
 export * from './records';
 export * from './load';
 export type { Database, Json } from './db.types';
+export * from './db';

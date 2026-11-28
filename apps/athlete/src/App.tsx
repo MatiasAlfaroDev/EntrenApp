@@ -1,0 +1,38 @@
+import { useState } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import { AuthScreen, Icon, useSession } from '@entrenapp/ui/kit';
+import { db } from './db';
+import { Settings } from './Settings';
+
+const TABS = [
+  ['hoy', 'Hoy', 'barbell'],
+  ['hist', 'Historial', 'clock-counter-clockwise'],
+  ['prog', 'Progreso', 'chart-line-up'],
+  ['ajustes', 'Ajustes', 'gear-six'],
+] as const;
+export type Tab = (typeof TABS)[number][0];
+
+export function App() {
+  const session = useSession(db);
+  if (session === undefined) return <div className="boot">Cargando…</div>;
+  if (!session) return <AuthScreen db={db} title="Entreno" subtitle="Tu registro de entrenamiento." />;
+  return <Shell session={session} />;
+}
+
+function Shell({ session }: { session: Session }) {
+  const [tab, setTab] = useState<Tab>('hoy');
+  return (
+    <>
+      <main className="page"><div className="wrap">
+        {tab === 'ajustes' ? <Settings session={session} /> : <div className="empty"><Icon n={TABS.find(t => t[0] === tab)![2]} /><p>Próximamente</p></div>}
+      </div></main>
+      <nav className="tabs" aria-label="Secciones"><div className="in">
+        {TABS.map(([k, label, icon]) => (
+          <button key={k} className={tab === k ? 'on' : ''} aria-current={tab === k ? 'page' : undefined} onClick={() => setTab(k)}>
+            <Icon n={icon} fill={tab === k} />{label}
+          </button>
+        ))}
+      </div></nav>
+    </>
+  );
+}

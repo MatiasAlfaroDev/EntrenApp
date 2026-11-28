@@ -4,8 +4,14 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Sign-up creates a profile (signup trigger) and the user lands signed in
-- [ ] Session survives reload; sign-out returns to the sign-in screen
-- [ ] Manifest + service worker; installable
+- [x] Sign-up creates a profile (signup trigger) and the user lands signed in
+- [x] Session survives reload; sign-out returns to the sign-in screen
+- [x] Manifest + service worker; installable
+
+## Comments
+
+- Verified in Chrome against the local stack: sign-up lands signed in with the name from the signup trigger, reload keeps the session, sign-out returns to sign-in. Production build emits manifest + service worker.
+- Icons: the bundled Phosphor fonts have no name ligatures, so `@phosphor-icons/web` provides the classes (`<Icon n="users" />`).
+- Shared React pieces live in `packages/ui`; `packages/core` stays framework-free.
